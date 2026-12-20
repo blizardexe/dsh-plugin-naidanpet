@@ -1,0 +1,39 @@
+# 奶蛋 The Pet
+
+我是奶蛋，你的专属桌面宠物。我可以在屏幕上自由拖拽或悬浮显示，用实时表情与眼神跟随你的操作，随时陪伴你的 DeepSeek Harness 使用体验。
+
+![奶蛋空闲状态](docs/screenshots/naidan-idle.png)
+
+## 安装
+
+需要 DeepSeek Harness `^0.3.0-rc.2`。
+
+```sh
+dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naiwapet
+```
+
+也可以在 DeepSeek Harness 的插件面板中添加本仓库的本地目录。
+安装后可在设置的「奶蛋桌宠」面板切换「仅 DSH 内部显示」和「DSH 内外均显示」。
+
+## 我的功能
+
+- **实时互动与眼神跟随**：我会根据你的会话状态展现不同表情，并用眼神跟随你的鼠标移动；点击我或摸摸头时，我还会给出俏皮回应。
+- **双主题皮肤切换**：我支持亮色与暖夜灯两套皮肤，可随你的界面主题自动或手动切换。
+- **百灵鸟语音互动**：我内置清脆的百灵鸟叫声，可在控制栏随时开启、调节音量或设置互动间隔。
+- **自定义台词与滚蛋模式**：我支持自由编辑专属台词，也可以开启趣味滚蛋模式在屏幕间滚动玩耍。
+- **自由拖拽与桌面悬浮**：我既可以在应用内陪伴，也可以悬浮显示在桌面上，拖动到你喜欢的任意位置。
+
+## 截图
+
+| 空闲 | 工作 |
+| --- | --- |
+| ![奶蛋空闲状态](docs/screenshots/naidan-idle.png) | ![奶蛋工作状态](docs/screenshots/naidan-working.png) |
+
+| 暖夜灯皮肤 | 眼神跟随 3×3 |
+| --- | --- |
+| ![奶蛋暖夜灯皮肤](docs/screenshots/naidan-night.png) | ![奶蛋眼神跟随 3×3 网格](docs/screenshots/naidan-3x3-look.png) |
+
+## 许可证
+
+代码与文档按 [MIT](LICENSE) 许可发布。素材来源与第三方说明见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

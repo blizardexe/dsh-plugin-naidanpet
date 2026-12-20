@@ -1,0 +1,290 @@
+{
+  "schema_version": "1.0.0",
+  "character_id": "naidan",
+  "character_name": "奶蛋",
+  "target_runtime": "DeepSeek Harness / Live2D-compatible 2D Rig",
+  "source_assets": {
+    "reference_image": "白底站姿.webp",
+    "parts_atlas": "01_奶蛋_Live2D拆分部件贴图集.jpg",
+    "body_offset_keyframes_3x3": "02_奶蛋_身体偏移角度参考图_3x3.jpg",
+    "eye_offset_keyframes_3x3": "03_奶蛋_眼睛偏移追踪参考图_3x3.jpg"
+  },
+  "canvas": {
+    "reference_size_px": { "width": 560, "height": 554 },
+    "atlas_size_px": { "width": 1024, "height": 1024 },
+    "background_hex": "#FFFFFF",
+    "coordinate_system": {
+      "origin": "top_left",
+      "normalized_range": [0.0, 1.0],
+      "axis_positive": { "x": "right", "y": "down" }
+    }
+  },
+  "palette": {
+    "body_forehead_highlight": "#F3D680",
+    "body_belly_highlight": "#ECC265",
+    "body_mid_yellow": "#E5B75B",
+    "body_left_shade": "#EDC867",
+    "body_right_shade": "#E5B861",
+    "body_bottom_shade": "#D3983F",
+    "iris_green_ref_left": "#6D8D41",
+    "iris_green_ref_right": "#618239",
+    "iris_green_atlas": "#628F42",
+    "pupil_black": "#0B0C0B",
+    "highlight_white": "#FFFFFF"
+  },
+  "proportions_measured_from_ref": {
+    "body_bbox_px": { "x0": 86, "y0": 56, "x1": 472, "y1": 505, "w": 386, "h": 449 },
+    "body_center_px": { "x": 279.0, "y": 280.5 },
+    "body_aspect_ratio_w_over_h": 0.8597,
+    "inter_ocular_distance_px": 124.0,
+    "inter_ocular_over_body_width": 0.3212,
+    "eye_line_y_from_body_top_ratio": 0.1888,
+    "mouth_y_from_body_top_ratio": 0.2550,
+    "eye_to_mouth_vertical_px": 29.75,
+    "eye_to_mouth_over_body_height": 0.0663,
+    "iris_diameter_over_body_width": 0.1062,
+    "pupil_diameter_over_iris_diameter": 0.5238
+  },
+  "modules": [
+    {
+      "id": "root",
+      "parent": null,
+      "type": "transform_group",
+      "z_index": 0,
+      "anchor_ref_norm": { "x": 0.4982, "y": 0.9116 },
+      "note": "底部接触地面中心点，作为不倒翁摇摆 ParamAngleZ / ParamBodyAngleZ 旋转轴心"
+    },
+    {
+      "id": "body_blank",
+      "parent": "root",
+      "type": "sprite",
+      "z_index": 10,
+      "clip_to": null,
+      "atlas_bbox_px": { "x0": 254, "y0": 39, "x1": 770, "y1": 627, "w": 516, "h": 588 },
+      "atlas_uv": { "u0": 0.2480, "v0": 0.0381, "u1": 0.7520, "v1": 0.6123 },
+      "ref_center_px": { "x": 279.0, "y": 280.5 },
+      "ref_target_size_px": { "w": 386, "h": 449 },
+      "scale_from_atlas_to_ref": { "x": 0.7481, "y": 0.7636 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.95 },
+      "note": "完全空白的蛋形主体表面，五官偏移时不会出现镂空"
+    },
+    {
+      "id": "eye_socket_L",
+      "parent": "body_blank",
+      "type": "sprite_mask_parent",
+      "z_index": 20,
+      "clip_to": null,
+      "atlas_bbox_px": { "x0": 81, "y0": 662, "x1": 196, "y1": 776, "w": 115, "h": 114 },
+      "atlas_uv": { "u0": 0.0791, "v0": 0.6465, "u1": 0.1914, "v1": 0.7578 },
+      "offset_from_body_center_px": { "dx": -62.5, "dy": -139.5 },
+      "offset_from_body_norm": { "dx": -0.1619, "dy": -0.3107 },
+      "ref_target_size_px": { "w": 56, "h": 56 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 },
+      "note": "左眼凹陷阴影环，同时作为 eye_iris_L 和 eye_pupil_L 的裁剪蒙版父层"
+    },
+    {
+      "id": "eye_socket_R",
+      "parent": "body_blank",
+      "type": "sprite_mask_parent",
+      "z_index": 20,
+      "clip_to": null,
+      "atlas_bbox_px": { "x0": 243, "y0": 661, "x1": 358, "y1": 776, "w": 115, "h": 115 },
+      "atlas_uv": { "u0": 0.2373, "v0": 0.6455, "u1": 0.3496, "v1": 0.7578 },
+      "offset_from_body_center_px": { "dx": 61.5, "dy": -140.0 },
+      "offset_from_body_norm": { "dx": 0.1593, "dy": -0.3118 },
+      "ref_target_size_px": { "w": 56, "h": 56 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 },
+      "note": "右眼凹陷阴影环，同时作为 eye_iris_R 和 eye_pupil_R 的裁剪蒙版父层"
+    },
+    {
+      "id": "eye_iris_L",
+      "parent": "eye_socket_L",
+      "type": "sprite",
+      "z_index": 30,
+      "clip_to": "eye_socket_L",
+      "atlas_bbox_px": { "x0": 440, "y0": 675, "x1": 527, "y1": 762, "w": 87, "h": 87 },
+      "atlas_uv": { "u0": 0.4297, "v0": 0.6592, "u1": 0.5146, "v1": 0.7441 },
+      "offset_from_parent_px": { "dx": 0.0, "dy": 0.0 },
+      "ref_target_size_px": { "w": 41, "h": 44 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 }
+    },
+    {
+      "id": "eye_iris_R",
+      "parent": "eye_socket_R",
+      "type": "sprite",
+      "z_index": 30,
+      "clip_to": "eye_socket_R",
+      "atlas_bbox_px": { "x0": 583, "y0": 675, "x1": 670, "y1": 762, "w": 87, "h": 87 },
+      "atlas_uv": { "u0": 0.5693, "v0": 0.6592, "u1": 0.6543, "v1": 0.7441 },
+      "offset_from_parent_px": { "dx": 0.0, "dy": 0.0 },
+      "ref_target_size_px": { "w": 41, "h": 43 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 }
+    },
+    {
+      "id": "eye_pupil_L",
+      "parent": "eye_socket_L",
+      "type": "sprite",
+      "z_index": 40,
+      "clip_to": "eye_socket_L",
+      "atlas_bbox_px": { "x0": 754, "y0": 690, "x1": 812, "y1": 748, "w": 58, "h": 58 },
+      "atlas_uv": { "u0": 0.7363, "v0": 0.6738, "u1": 0.7930, "v1": 0.7305 },
+      "offset_from_parent_px": { "dx": -2.0, "dy": 1.5 },
+      "ref_target_size_px": { "w": 21, "h": 23 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 }
+    },
+    {
+      "id": "eye_pupil_R",
+      "parent": "eye_socket_R",
+      "type": "sprite",
+      "z_index": 40,
+      "clip_to": "eye_socket_R",
+      "atlas_bbox_px": { "x0": 870, "y0": 689, "x1": 928, "y1": 748, "w": 58, "h": 59 },
+      "atlas_uv": { "u0": 0.8496, "v0": 0.6729, "u1": 0.9063, "v1": 0.7305 },
+      "offset_from_parent_px": { "dx": 2.0, "dy": 2.0 },
+      "ref_target_size_px": { "w": 21, "h": 23 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.5 }
+    },
+    {
+      "id": "eyelid_blink_L",
+      "parent": "eye_socket_L",
+      "type": "sprite_overlay",
+      "z_index": 50,
+      "default_opacity": 0.0,
+      "atlas_bbox_px": { "x0": 92, "y0": 813, "x1": 192, "y1": 875, "w": 100, "h": 62 },
+      "atlas_uv": { "u0": 0.0898, "v0": 0.7939, "u1": 0.1875, "v1": 0.8545 },
+      "ref_target_size_px": { "w": 48, "h": 30 }
+    },
+    {
+      "id": "eyelid_blink_R",
+      "parent": "eye_socket_R",
+      "type": "sprite_overlay",
+      "z_index": 50,
+      "default_opacity": 0.0,
+      "atlas_bbox_px": { "x0": 246, "y0": 813, "x1": 345, "y1": 875, "w": 99, "h": 62 },
+      "atlas_uv": { "u0": 0.2402, "v0": 0.7939, "u1": 0.3369, "v1": 0.8545 },
+      "ref_target_size_px": { "w": 48, "h": 30 }
+    },
+    {
+      "id": "eye_smile_arc_L",
+      "parent": "eye_socket_L",
+      "type": "sprite_overlay",
+      "z_index": 55,
+      "default_opacity": 0.0,
+      "atlas_bbox_px": { "x0": 432, "y0": 829, "x1": 533, "y1": 866, "w": 101, "h": 37 },
+      "atlas_uv": { "u0": 0.4219, "v0": 0.8096, "u1": 0.5205, "v1": 0.8457 },
+      "ref_target_size_px": { "w": 48, "h": 18 }
+    },
+    {
+      "id": "eye_smile_arc_R",
+      "parent": "eye_socket_R",
+      "type": "sprite_overlay",
+      "z_index": 55,
+      "default_opacity": 0.0,
+      "atlas_bbox_px": { "x0": 590, "y0": 829, "x1": 691, "y1": 866, "w": 101, "h": 37 },
+      "atlas_uv": { "u0": 0.5762, "v0": 0.8096, "u1": 0.6748, "v1": 0.8457 },
+      "ref_target_size_px": { "w": 48, "h": 18 }
+    },
+    {
+      "id": "mouth_closed",
+      "parent": "body_blank",
+      "type": "sprite",
+      "z_index": 60,
+      "default_opacity": 1.0,
+      "atlas_bbox_px": { "x0": 318, "y0": 928, "x1": 414, "y1": 984, "w": 96, "h": 56 },
+      "atlas_uv": { "u0": 0.3105, "v0": 0.9063, "u1": 0.4043, "v1": 0.9609 },
+      "offset_from_body_center_px": { "dx": 2.0, "dy": -110.0 },
+      "offset_from_body_norm": { "dx": 0.0052, "dy": -0.2450 },
+      "ref_target_size_px": { "w": 86, "h": 31 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.4 }
+    },
+    {
+      "id": "mouth_open",
+      "parent": "body_blank",
+      "type": "sprite_overlay",
+      "z_index": 61,
+      "default_opacity": 0.0,
+      "atlas_bbox_px": { "x0": 609, "y0": 922, "x1": 706, "y1": 990, "w": 97, "h": 68 },
+      "atlas_uv": { "u0": 0.5947, "v0": 0.9004, "u1": 0.6895, "v1": 0.9668 },
+      "offset_from_body_center_px": { "dx": 2.0, "dy": -108.0 },
+      "offset_from_body_norm": { "dx": 0.0052, "dy": -0.2405 },
+      "ref_target_size_px": { "w": 86, "h": 42 },
+      "pivot_local_norm": { "x": 0.5, "y": 0.35 }
+    }
+  ],
+  "parameters": {
+    "ParamAngleX":     { "min": -30, "default": 0, "max": 30, "unit": "deg" },
+    "ParamAngleY":     { "min": -30, "default": 0, "max": 30, "unit": "deg" },
+    "ParamAngleZ":     { "min": -15, "default": 0, "max": 15, "unit": "deg" },
+    "ParamBodyAngleX": { "min": -10, "default": 0, "max": 10, "unit": "deg" },
+    "ParamBodyAngleY": { "min": -10, "default": 0, "max": 10, "unit": "deg" },
+    "ParamBodyAngleZ": { "min": -10, "default": 0, "max": 10, "unit": "deg" },
+    "ParamBreath":     { "min": 0.0, "default": 0.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeBallX":   { "min": -1.0, "default": 0.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeBallY":   { "min": -1.0, "default": 0.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeLOpen":   { "min": 0.0, "default": 1.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeROpen":   { "min": 0.0, "default": 1.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeLSmile":  { "min": 0.0, "default": 0.0, "max": 1.0, "unit": "ratio" },
+    "ParamEyeRSmile":  { "min": 0.0, "default": 0.0, "max": 1.0, "unit": "ratio" },
+    "ParamMouthOpenY": { "min": 0.0, "default": 0.0, "max": 1.0, "unit": "ratio" }
+  },
+  "bindings_and_formulas": {
+    "eye_offset": {
+      "max_socket_shift_px_in_ref": { "x": 10.0, "y": 8.0 },
+      "iris_follow_ratio": 0.60,
+      "pupil_follow_ratio": 1.00,
+      "formula": {
+        "eye_iris.dx": "ParamEyeBallX * max_socket_shift_px.x * 0.60",
+        "eye_iris.dy": "-ParamEyeBallY * max_socket_shift_px.y * 0.60",
+        "eye_pupil.dx": "ParamEyeBallX * max_socket_shift_px.x * 1.00",
+        "eye_pupil.dy": "-ParamEyeBallY * max_socket_shift_px.y * 1.00"
+      },
+      "note": "y轴向上为正视线时，图像坐标 dy 取负值；两个眼部图层必须裁剪到对应的 eye_socket 蒙版内。"
+    },
+    "body_offset_parallax": {
+      "face_max_shift_px_in_ref": { "x": 38.0, "y": 28.0 },
+      "depth_parallax_multipliers": {
+        "body_blank": 0.0,
+        "eye_socket_near": 1.00,
+        "eye_socket_far": 0.82,
+        "mouth": 1.25
+      },
+      "body_root_transform": {
+        "translate_x": "ParamBodyAngleX * 2.2",
+        "translate_y": "-ParamBodyAngleY * 1.6 + sin(ParamBreath * pi) * -4.0",
+        "rotate_deg": "ParamBodyAngleZ * 0.9 + ParamAngleZ * 0.35",
+        "scale_x": "1.0 + sin(ParamBreath * pi) * 0.025",
+        "scale_y": "1.0 - sin(ParamBreath * pi) * 0.020"
+      },
+      "foreshortening_on_angle_x": {
+        "far_eye_scale_x": "1.0 - abs(ParamAngleX / 30.0) * 0.22",
+        "near_eye_scale_x": "1.0 - abs(ParamAngleX / 30.0) * 0.04",
+        "note": "左右转头时远端眼睛做水平透视压缩，小嘴位移系数高于眼睛(1.25x)以体现凸起蛋面弧度。"
+      }
+    },
+    "blink_and_smile": {
+      "eyelid_blink.opacity": "clamp(1.0 - ParamEyeOpen, 0.0, 1.0) * (1.0 - ParamEyeSmile)",
+      "eye_smile_arc.opacity": "clamp(ParamEyeSmile, 0.0, 1.0)",
+      "eye_iris_and_pupil.scale_y": "max(0.05, ParamEyeOpen) * (1.0 - ParamEyeSmile * 0.9)"
+    },
+    "mouth_sync": {
+      "mouth_closed.opacity": "1.0 - smoothstep(0.15, 0.45, ParamMouthOpenY)",
+      "mouth_open.opacity": "smoothstep(0.15, 0.45, ParamMouthOpenY)",
+      "mouth_open.scale_y": "0.65 + ParamMouthOpenY * 0.55"
+    }
+  },
+  "keyframes_3x3_layout": {
+    "grid_order": [
+      ["top_left", "top_center", "top_right"],
+      ["mid_left", "center", "mid_right"],
+      ["bottom_left", "bottom_center", "bottom_right"]
+    ],
+    "body_offset_sheet_values": {
+      "ParamAngleX_cols": [-30, 0, 30],
+      "ParamAngleY_rows": [30, 0, -30]
+    },
+    "eye_offset_sheet_values": {
+      "ParamEyeBallX_cols": [-1.0, 0.0, 1.0],
+      "ParamEyeBallY_rows": [1.0, 0.0, -1.0]
+    }
+  }
+}

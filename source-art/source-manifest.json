@@ -1,0 +1,68 @@
+{
+  "round": 4,
+  "character": "奶蛋 / Naidan",
+  "source": "User-provided attachments, 2026-12-18",
+  "sources": [
+    {
+      "file": "01_naidan_parts_atlas.jpg",
+      "providedName": "01_奶蛋_Live2D拆分部件贴图集.jpg",
+      "bytes": 274137,
+      "width": 1024,
+      "height": 1024,
+      "sha256": "3cc413183cf4cdb4291f9eee46f24a5dabbf7d26624574f099bb3b931c99863d"
+    },
+    {
+      "file": "02_naidan_body_offset_3x3.jpg",
+      "providedName": "02_奶蛋_身体偏移角度参考图_3x3.jpg",
+      "bytes": 421618,
+      "width": 1024,
+      "height": 1024,
+      "sha256": "2d426e22a11023d659ac9feed1c02cdd0f604ea4e89d1adeb8c2cb13b3c6b9a7"
+    },
+    {
+      "file": "03_naidan_eye_offset_3x3.jpg",
+      "providedName": "03_奶蛋_眼睛偏移追踪参考图_3x3.jpg",
+      "bytes": 433404,
+      "width": 1024,
+      "height": 1024,
+      "sha256": "ebf7ffef568f64d73883c8f804ee9b6988e015f897da4972dfd3d49bf1646bb8"
+    },
+    {
+      "file": "naidan_eye_body_offset.cdi3.template.json",
+      "providedName": "naidan_eye_body_offset.cdi3.template.json",
+      "bytes": 2669,
+      "sha256": "0e33be7a203860900b5ba7261397a55ab37dcd947215fc2b5ce5a90fc86188fc",
+      "role": "user-supplied parameter/group/part template"
+    },
+    {
+      "file": "naidan_rig_spec.json",
+      "providedName": "naidan_rig_spec.json",
+      "bytes": 12147,
+      "sha256": "27cf412b87de9d2e01cd4e8c6517a69c31d70ca1e4715e4460ec35fe577d39ed",
+      "role": "latest authoritative rig specification (2026-12-19), supersedes the earlier cdi3 template where they differ"
+    },
+    {
+      "file": "naidan_all_parts_spec.json",
+      "providedName": "naidan_all_parts_spec.json",
+      "bytes": 4794,
+      "sha256": "08c615a8561941e92a9c4362213b14d1f3f917b5cc21a01245faaa7d4263bbb3",
+      "role": "all-parts contours / palette / recommended mesh profiles"
+    },
+    {
+      "file": "naidan_mouth_spec.json",
+      "providedName": "naidan_mouth_spec.json",
+      "bytes": 4153,
+      "sha256": "2d925571bcef45ec93985173592e9197569d8275ecc07ed99791a136410aba3e",
+      "role": "mouth placement, contour, mesh, open crossfade rules"
+    }
+  ],
+  "authoritative_spec": "naidan_rig_spec.json",
+  "spec_version": "1.0.0",
+  "note": "Final refinement round: cdi3 template adds ParamMouthForm (15 params); rig_spec=14 core params/formulas, all_parts=contours/mesh profiles, mouth_spec=mouth geometry/rules.",
+  "authoritative_specs": [
+    "naidan_rig_spec.json",
+    "naidan_all_parts_spec.json",
+    "naidan_mouth_spec.json",
+    "naidan_eye_body_offset.cdi3.template.json"
+  ]
+}

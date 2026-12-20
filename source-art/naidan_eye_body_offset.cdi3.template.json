@@ -1,0 +1,39 @@
+{
+  "Version": 3,
+  "_note": "奶蛋（蛋形无四肢吉祥物）Live2D Cubism 眼睛偏移与身体偏移专用参数模板。",
+  "Parameters": [
+    { "Id": "ParamAngleX", "GroupId": "ParamGroupBody", "Name": "蛋体左右透视偏移 (Angle X)" },
+    { "Id": "ParamAngleY", "GroupId": "ParamGroupBody", "Name": "蛋体俯仰透视偏移 (Angle Y)" },
+    { "Id": "ParamAngleZ", "GroupId": "ParamGroupBody", "Name": "蛋体左右倾斜摇摆 (Angle Z)" },
+    { "Id": "ParamBodyAngleX", "GroupId": "ParamGroupBody", "Name": "身体整体平移/旋转 X" },
+    { "Id": "ParamBodyAngleY", "GroupId": "ParamGroupBody", "Name": "身体整体起伏/俯仰 Y" },
+    { "Id": "ParamBodyAngleZ", "GroupId": "ParamGroupBody", "Name": "不倒翁摆动 Z" },
+    { "Id": "ParamBreath", "GroupId": "ParamGroupBody", "Name": "呼吸微膨胀 (Breath)" },
+    { "Id": "ParamEyeBallX", "GroupId": "ParamGroupEye", "Name": "眼球水平偏移 X (Left -1 ~ Center 0 ~ Right +1)" },
+    { "Id": "ParamEyeBallY", "GroupId": "ParamGroupEye", "Name": "眼球垂直偏移 Y (Down -1 ~ Center 0 ~ Up +1)" },
+    { "Id": "ParamEyeLOpen", "GroupId": "ParamGroupEye", "Name": "左眼开闭 (眨眼)" },
+    { "Id": "ParamEyeROpen", "GroupId": "ParamGroupEye", "Name": "右眼开闭 (眨眼)" },
+    { "Id": "ParamEyeLSmile", "GroupId": "ParamGroupEye", "Name": "左眼笑眼弧度" },
+    { "Id": "ParamEyeRSmile", "GroupId": "ParamGroupEye", "Name": "右眼笑眼弧度" },
+    { "Id": "ParamMouthOpenY", "GroupId": "ParamGroupMouth", "Name": "小嘴张合" },
+    { "Id": "ParamMouthForm", "GroupId": "ParamGroupMouth", "Name": "嘴角微笑弧度" }
+  ],
+  "ParameterGroups": [
+    { "Id": "ParamGroupBody", "GroupId": "", "Name": "body_offset" },
+    { "Id": "ParamGroupEye", "GroupId": "", "Name": "eye_offset" },
+    { "Id": "ParamGroupMouth", "GroupId": "", "Name": "mouth" }
+  ],
+  "Parts": [
+    { "Id": "PartEyeHighlight", "Name": "高光 (可选独立跟随，略微滞后更有立体感)" },
+    { "Id": "PartEyePupil", "Name": "黑色瞳孔 (裁剪蒙版至眼眶内，绑定 ParamEyeBallX/Y)" },
+    { "Id": "PartEyeIris", "Name": "绿色虹膜圆盘 (裁剪蒙版至眼眶内，移动幅度约为瞳孔 60%)" },
+    { "Id": "PartEyeLid", "Name": "眨眼眼皮/闭眼笑弧" },
+    { "Id": "PartEyeSocket", "Name": "眼眶凹陷阴影环 (作为蒙版母层)" },
+    { "Id": "PartMouth", "Name": "小嘴/小喙 (随 AngleX/Y 产生比眼睛略大的视差位移)" },
+    { "Id": "PartBody", "Name": "空白蛋形黄色主体 (连续完整表面，无五官镂空)" }
+  ],
+  "HitAreas": [
+    { "Id": "HitFace", "Name": "Face" },
+    { "Id": "HitBody", "Name": "Body" }
+  ]
+}

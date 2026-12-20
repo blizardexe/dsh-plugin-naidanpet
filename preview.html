@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>奶蛋桌宠 · 本地调试预览</title>
+  <link rel="stylesheet" href="assets/ui/naiwa-ui.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --pv-panel: rgba(255, 255, 255, 0.9);
+      --pv-border: rgba(65, 55, 34, 0.12);
+      --pv-text: #453d2c;
+      --pv-muted: #857b64;
+      --pv-accent: #d6a64a;
+      --pv-accent-ink: #5e4d28;
+      --pv-control: rgba(109, 94, 65, 0.09);
+    }
+    body.naiwa-preview-dark {
+      color-scheme: dark;
+      --pv-panel: rgba(30, 36, 28, 0.92);
+      --pv-border: rgba(184, 193, 160, 0.16);
+      --pv-text: #f2ecd9;
+      --pv-muted: #b8b097;
+      --pv-accent: #adbf7e;
+      --pv-accent-ink: #f2dda4;
+      --pv-control: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--pv-text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      background:
+        radial-gradient(1000px 520px at 78% 18%, rgba(214, 166, 74, 0.18), transparent 60%),
+        radial-gradient(800px 420px at 8% 88%, rgba(153, 173, 114, 0.18), transparent 60%),
+        linear-gradient(180deg, #fbf5e5 0%, #efe5cf 100%);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    body.naiwa-preview-dark {
+      background:
+        radial-gradient(1000px 520px at 78% 18%, rgba(153, 173, 114, 0.16), transparent 60%),
+        radial-gradient(800px 420px at 8% 88%, rgba(214, 166, 74, 0.12), transparent 60%),
+        linear-gradient(180deg, #1f261f 0%, #151b15 100%);
+    }
+    .naiwa-preview-intro {
+      position: fixed;
+      top: 20px;
+      right: 28px;
+      max-width: 420px;
+      padding: 14px 18px;
+      border: 1px solid var(--pv-border);
+      border-radius: 14px;
+      background: var(--pv-panel);
+      color: var(--pv-text);
+      box-shadow: 0 12px 32px rgba(52, 44, 30, 0.1);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+    .naiwa-preview-intro strong { display: block; margin-bottom: 3px; font-size: 14px; }
+    .naiwa-preview-intro code {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--pv-control);
+      font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+    }
+    .naiwa-preview-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 1000;
+      width: min(340px, calc(100vw - 36px));
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      padding: 14px 15px 12px;
+      border: 1px solid var(--pv-border);
+      border-radius: 16px;
+      background: var(--pv-panel);
+      color: var(--pv-text);
+      box-shadow: 0 14px 40px rgba(52, 44, 30, 0.16);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      font-size: 12px;
+    }
+    .naiwa-preview-panel h1 { margin: 0 0 3px; font-size: 15px; }
+    .naiwa-preview-panel .pv-sub { margin: 0 0 10px; color: var(--pv-muted); font-size: 11px; line-height: 1.5; }
+    .pv-section { margin-top: 12px; }
+    .pv-section > .pv-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      color: var(--pv-muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .pv-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pv-btn, .naiwa-preview-panel select {
+      min-height: 28px;
+      padding: 4px 9px;
+      border: 1px solid var(--pv-border);
+      border-radius: 8px;
+      background: var(--pv-control);
+      color: var(--pv-text);
+      font: inherit;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+    .pv-btn:hover, .naiwa-preview-panel select:hover { border-color: var(--pv-accent); }
+    .pv-btn[aria-pressed="true"] {
+      border-color: var(--pv-accent);
+      background: color-mix(in srgb, var(--pv-accent) 22%, transparent);
+      color: var(--pv-accent-ink);
+      font-weight: 600;
+    }
+    .pv-btn:active { transform: translateY(1px); }
+    .pv-btn:focus-visible, .naiwa-preview-panel select:focus-visible,
+    .pv-check input:focus-visible {
+      outline: 2px solid var(--pv-accent);
+      outline-offset: 2px;
+    }
+    .naiwa-preview-panel select { width: 100%; }
+    .pv-check-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+    .pv-check { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; line-height: 1.35; }
+    .pv-check input { flex: none; accent-color: var(--pv-accent); }
+    .pv-readout {
+      display: grid;
+      gap: 2px;
+      margin-top: 7px;
+      color: var(--pv-muted);
+      font-size: 11px;
+    }
+    .pv-readout b { color: var(--pv-text); font-weight: 600; }
+    .pv-range-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 42px;
+      align-items: center;
+      gap: 8px;
+      margin: 5px 0;
+      color: var(--pv-muted);
+      font-size: 11px;
+    }
+    .pv-range-row input[type="range"] { width: 100%; margin: 0; accent-color: var(--pv-accent); }
+    .pv-log {
+      margin: 0;
+      padding: 7px 9px 7px 26px;
+      max-height: 130px;
+      overflow-y: auto;
+      border-radius: 8px;
+      background: var(--pv-control);
+      color: var(--pv-muted);
+      font-size: 11px;
+      line-height: 1.55;
+      list-style: decimal;
+    }
+    .pv-log li::marker { color: var(--pv-accent); }
+    .pv-note {
+      margin: 10px 0 0;
+      padding-top: 9px;
+      border-top: 1px solid var(--pv-border);
+      color: var(--pv-muted);
+      font-size: 10.5px;
+      line-height: 1.55;
+    }
+    @media (max-width: 980px) {
+      .naiwa-preview-intro { display: none; }
+    }
+    @media (max-width: 720px) {
+      .naiwa-preview-panel {
+        top: 10px;
+        left: 10px;
+        width: calc(100vw - 20px);
+        max-height: 45vh;
+      }
+    }
+  </style>
+  <style>
+    /* When loaded by the Electron tray helper, preview.js runs in bridge mode:
+       same full UI, but the debug panel is hidden and the page is transparent. */
+    html.naiwa-desktop-helper, html.naiwa-desktop-helper body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: transparent !important;
+    }
+    html.naiwa-desktop-helper .naiwa-preview-panel,
+    html.naiwa-desktop-helper .naiwa-preview-intro {
+      display: none !important;
+    }
+  </style>
+  <script>
+    if (window.naiwaPetDesktop && window.naiwaPetDesktop.isDesktopHelper) {
+      document.documentElement.classList.add('naiwa-desktop-helper');
+    }
+  </script>
+</head>
+<body>
+  <aside class="naiwa-preview-panel" id="naiwa-preview-panel" aria-label="桌宠调试面板">
+    <h1>奶蛋桌宠调试面板</h1>
+    <p class="pv-sub">本地静态预览 · 不连接 DSH 会话；用于检查状态、主题、实时绑定与交互。</p>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>生命周期状态</span><span id="naiwa-preview-state-readout">idle</span></div>
+      <div class="pv-row" role="group" aria-label="生命周期状态">
+        <button class="pv-btn" type="button" data-preview-state="idle" aria-pressed="true">idle 待机</button>
+        <button class="pv-btn" type="button" data-preview-state="thinking" aria-pressed="false">thinking</button>
+        <button class="pv-btn" type="button" data-preview-state="working" aria-pressed="false">working</button>
+        <button class="pv-btn" type="button" data-preview-state="waiting" aria-pressed="false">waiting</button>
+        <button class="pv-btn" type="button" data-preview-state="success" aria-pressed="false">success</button>
+        <button class="pv-btn" type="button" data-preview-state="error" aria-pressed="false">error</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>主题</span><span id="naiwa-preview-effective-theme">effective: light</span></div>
+      <div class="pv-row" role="group" aria-label="主题">
+        <button class="pv-btn" type="button" data-preview-theme="light" aria-pressed="true">亮色</button>
+        <button class="pv-btn" type="button" data-preview-theme="dark" aria-pressed="false">暗色</button>
+        <button class="pv-btn" type="button" data-preview-theme="auto" aria-pressed="false">跟随系统</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>皮肤</span><span id="naiwa-preview-skin-readout"></span></div>
+      <select id="naiwa-preview-skin" aria-label="选择皮肤"></select>
+      <div class="pv-row" style="margin-top:6px;">
+        <button class="pv-btn" type="button" id="naiwa-preview-open-panel">打开宠物皮肤面板</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>开关与引擎</span></div>
+      <div class="pv-check-list">
+        <label class="pv-check"><input id="naiwa-preview-balloon" type="checkbox"> 显示气泡</label>
+        <label class="pv-check"><input id="naiwa-preview-voice" type="checkbox"> 开启语音</label>
+        <label class="pv-check"><input id="naiwa-preview-rolling" type="checkbox"> 滚动模式</label>
+        <label class="pv-check"><input id="naiwa-preview-status" type="checkbox"> 状态信息</label>
+        <label class="pv-check"><input id="naiwa-preview-hidden" type="checkbox"> 隐藏奶蛋</label>
+        <label class="pv-check"><input id="naiwa-preview-force-static" type="checkbox"> 强制静态降级</label>
+        <label class="pv-check"><input id="naiwa-preview-auto-cycle" type="checkbox"> 自动演示状态</label>
+        <label class="pv-check"><input id="naiwa-preview-sleep" type="checkbox"> 强制睡眠</label>
+      </div>
+      <div class="pv-readout">
+        <span>引擎：<b id="naiwa-preview-engine">static</b></span>
+        <span>动态舞台状态：<b id="naiwa-preview-live2d-state">static</b></span>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>音量与大小</span><span id="naiwa-preview-look-readout"></span></div>
+      <label class="pv-range-row"><span>语音音量</span><input id="naiwa-preview-volume" type="range" min="0" max="100" step="5"><span id="naiwa-preview-volume-value"></span></label>
+      <label class="pv-range-row"><span>模型大小</span><input id="naiwa-preview-scale" type="range" min="60" max="160" step="5"><span id="naiwa-preview-scale-value"></span></label>
+      <label class="pv-range-row"><span>对话框大小</span><input id="naiwa-preview-bubble-scale" type="range" min="60" max="160" step="5"><span id="naiwa-preview-bubble-scale-value"></span></label>
+      <label class="pv-range-row"><span>滚动距离</span><input id="naiwa-preview-roll-distance" type="range" min="40" max="480" step="10"><span id="naiwa-preview-roll-distance-value"></span></label>
+      <div class="pv-row">
+        <button class="pv-btn" type="button" id="naiwa-preview-lines">编辑语句</button>
+        <button class="pv-btn" type="button" id="naiwa-preview-reset-drag">重置气泡/菜单/控制栏位置</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>交互测试</span></div>
+      <div class="pv-row">
+        <button class="pv-btn" type="button" id="naiwa-preview-momo">摸摸头</button>
+        <button class="pv-btn" type="button" id="naiwa-preview-random-line">随机台词</button>
+        <button class="pv-btn" type="button" id="naiwa-preview-reset-pos">重置位置</button>
+        <button class="pv-btn" type="button" id="naiwa-preview-reset-settings">重置设置</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
+      <div class="pv-title"><span>日志</span></div>
+      <ol class="pv-log" id="naiwa-preview-log" aria-live="polite"></ol>
+    </section>
+
+    <p class="pv-note">
+      直接以 <code>file://</code> 打开时动态模型无法跨域读取，会自动显示静态立绘；用本地 HTTP 服务器打开
+      （例如在插件根目录运行 <code>python -m http.server 8000</code>，再访问
+      <code>http://localhost:8000/preview.html</code>）或在 DSH 中打开
+      <code>/naiwa-pet/preview.html</code> 即可启用动态舞台。开启语音后，奶蛋会按状态播放 16 段百灵鸟叫声。图标与素材全部来自本地 assets/。
+    </p>
+  </aside>
+
+  <div class="naiwa-preview-intro" aria-hidden="true">
+    <strong>奶蛋 The Pet</strong>
+    点击桌宠换下一句；菜单改由底部控制栏打开。模型、气泡、菜单和控制栏都能拖动，菜单内可调音量、大小与显示模式，并编辑语句。
+  </div>
+
+  <div id="naiwa-preview-scope" class="naiwa-scope" data-theme="light" data-host-theme="light" data-shell="1">
+    <div id="robot" data-state="idle" data-engine="static" role="group" aria-label="奶蛋桌宠 奶蛋">
+      <div id="naiwa_shell" data-shell="1" data-balloon="1">
+        <div id="naiwa-ui" class="ui_12">
+          <div id="robot_balloon" class="naiwa_balloon_pink">
+            <div class="inner">
+              <div id="robot_speech" class="speech"></div>
+            </div>
+          </div>
+          <div id="naiwa-menu-bubble" class="naiwa_balloon_pink naiwa-menu-bubble" hidden>
+            <div class="inner">
+              <div id="naiwa-menu-content" class="speech"></div>
+              <button id="naiwa-menu-close" class="naiwa-menu-close" type="button" title="关闭菜单" aria-label="关闭菜单" hidden>×</button>
+            </div>
+          </div>
+          <div id="naiwa-body" class="naiwa_body shell_1">
+            <div id="naiwa-live2d-host" class="naiwa-live2d-host"></div>
+            <div class="naiwa-body-hit" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div id="naiwa-badge" class="naiwa-badge" data-phase="thinking" hidden></div>
+    </div>
+
+    <div class="naiwa-dock" role="toolbar" aria-label="奶蛋桌宠控制栏">
+      <div class="content">
+        <span id="naiwa-dock-grip" class="naiwa-dock-grip" role="img" aria-label="控制栏手柄"></span>
+        <ul>
+          <li>
+            <button id="naiwa-dock-panel" type="button" title="切换皮肤与设置" aria-label="切换皮肤与设置" aria-expanded="false">
+              <img class="naiwa-dock-icon" src="assets/ui/icons/ico_customize.svg" alt="" aria-hidden="true">
+              <span>皮肤</span>
+            </button>
+          </li>
+          <li>
+            <button id="naiwa-dock-menu" type="button" title="打开桌宠菜单" aria-label="打开桌宠菜单" aria-haspopup="menu" aria-expanded="false">
+              <svg class="naiwa-dock-icon naiwa-dock-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span>菜单</span>
+            </button>
+          </li>
+          <li>
+            <button id="naiwa-dock-bubble" type="button" title="隐藏气泡" aria-label="隐藏气泡" aria-pressed="true">
+              <svg class="naiwa-dock-icon naiwa-dock-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M2 2.5h12a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 14 11.5H8.8l-3.3 3v-3H2A1.5 1.5 0 0 1 .5 10V4A1.5 1.5 0 0 1 2 2.5Z" fill="currentColor"/>
+              </svg>
+              <span>气泡</span>
+            </button>
+          </li>
+          <li>
+            <button id="naiwa-dock-voice" type="button" title="开启语音" aria-label="开启语音" aria-pressed="false">
+              <svg class="naiwa-dock-icon naiwa-dock-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M2 6h2.4L8 3.4v9.2L4.4 10H2z" fill="currentColor"/>
+                <path d="M10.2 5.4a4 4 0 0 1 0 5.2M12.3 3.5a6.6 6.6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span>语音</span>
+            </button>
+          </li>
+          <li>
+            <button id="naiwa-dock-roll" type="button" title="开启滚动模式" aria-label="开启滚动模式" aria-pressed="false">
+              <svg class="naiwa-dock-icon naiwa-dock-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M13 8a5 5 0 1 1-1.35-3.42" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M11.65 2.1v2.6H9.05" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <ellipse cx="8" cy="8.2" rx="2.3" ry="1.85" fill="currentColor"/>
+              </svg>
+              <span>滚动</span>
+            </button>
+          </li>
+          <li>
+            <button id="naiwa-dock-robot" type="button" title="隐藏奶蛋" aria-label="隐藏奶蛋">
+              <img id="naiwa-dock-robot-icon" class="naiwa-dock-icon" src="assets/ui/icons/ico_robot_close.svg" alt="" aria-hidden="true">
+              <span id="naiwa-dock-robot-label">隐藏</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="naiwa-panel" class="naiwa-panel" role="dialog" aria-label="切换皮肤" hidden></div>
+  </div>
+
+  <script src="assets/ui/naiwa-core.js"></script>
+  <script src="assets/ui/naiwa-line-editor.js"></script>
+  <script src="assets/ui/naiwa-preview.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0.0",
+  "character_id": "naidan",
+  "atlas_canvas_px": { "width": 1024, "height": 1024 },
+  "reference_canvas_px": { "width": 560, "height": 554 },
+  "parts": {
+    "body_blank": {
+      "atlas_bbox_px": { "x0": 254, "y0": 39, "x1": 770, "y1": 627, "w": 516, "h": 588 },
+      "atlas_uv": { "u0": 0.2480, "v0": 0.0381, "u1": 0.7520, "v1": 0.6123 },
+      "pivot_local_norm": { "x": 0.50, "y": 0.95 },
+      "recommended_mesh": { "cols": 9, "rows": 11, "note": "纵向 11 行对齐 silhouette_and_color_profile，用于实现不倒翁呼吸与球面俯仰形变" },
+      "silhouette_and_color_profile": [
+        { "v": 0.02, "x_left": 0.376, "x_right": 0.624, "width_ratio": 0.250, "center_hex": "#F1D488" },
+        { "v": 0.10, "x_left": 0.234, "x_right": 0.764, "width_ratio": 0.531, "center_hex": "#F5D67B" },
+        { "v": 0.20, "x_left": 0.141, "x_right": 0.857, "width_ratio": 0.717, "center_hex": "#F4D680" },
+        { "v": 0.30, "x_left": 0.078, "x_right": 0.921, "width_ratio": 0.845, "center_hex": "#F3D17A" },
+        { "v": 0.40, "x_left": 0.035, "x_right": 0.963, "width_ratio": 0.930, "center_hex": "#F1CD6F" },
+        { "v": 0.50, "x_left": 0.008, "x_right": 0.990, "width_ratio": 0.984, "center_hex": "#EFC966" },
+        { "v": 0.60, "x_left": 0.000, "x_right": 0.998, "width_ratio": 1.000, "center_hex": "#EAC35C" },
+        { "v": 0.70, "x_left": 0.010, "x_right": 0.988, "width_ratio": 0.981, "center_hex": "#E7BB5A" },
+        { "v": 0.80, "x_left": 0.048, "x_right": 0.950, "width_ratio": 0.903, "center_hex": "#E0AF52" },
+        { "v": 0.90, "x_left": 0.134, "x_right": 0.864, "width_ratio": 0.733, "center_hex": "#D8A147" },
+        { "v": 0.98, "x_left": 0.293, "x_right": 0.705, "width_ratio": 0.415, "center_hex": "#C37F2C" }
+      ]
+    },
+    "eye_socket": {
+      "left":  { "atlas_bbox_px": { "x0": 81,  "y0": 662, "x1": 196, "y1": 776, "w": 115, "h": 114 }, "offset_from_body_norm": { "dx": -0.1619, "dy": -0.3107 } },
+      "right": { "atlas_bbox_px": { "x0": 243, "y0": 661, "x1": 358, "y1": 776, "w": 115, "h": 115 }, "offset_from_body_norm": { "dx": 0.1593,  "dy": -0.3118 } },
+      "role": "裁剪蒙版母层 (eye_iris / eye_pupil 必须裁剪在内部)",
+      "inner_cavity_radius_ratio": 0.32,
+      "palette": {
+        "center_recess": "#CE9B59",
+        "inner_rim_top_shadow": "#9D5C24",
+        "outer_rim_bottom_highlight": "#EDCB81"
+      }
+    },
+    "eye_iris": {
+      "left":  { "atlas_bbox_px": { "x0": 440, "y0": 675, "x1": 527, "y1": 762, "w": 87, "h": 87 } },
+      "right": { "atlas_bbox_px": { "x0": 583, "y0": 675, "x1": 670, "y1": 762, "w": 87, "h": 87 } },
+      "clip_to": "eye_socket",
+      "follow_ratio_on_eyeball_xy": 0.60,
+      "palette": {
+        "outer_green": "#5E8C41",
+        "mid_green": "#5C7A48",
+        "center_dark": "#172317",
+        "highlight_top_left": "#AEBEA3"
+      }
+    },
+    "eye_pupil": {
+      "left":  { "atlas_bbox_px": { "x0": 754, "y0": 690, "x1": 812, "y1": 748, "w": 58, "h": 58 } },
+      "right": { "atlas_bbox_px": { "x0": 870, "y0": 689, "x1": 928, "y1": 748, "w": 58, "h": 59 } },
+      "clip_to": "eye_socket",
+      "follow_ratio_on_eyeball_xy": 1.00,
+      "diameter_over_iris_diameter": 0.5238,
+      "palette": {
+        "core_black": "#151513",
+        "specular_highlight": "#FFFFFF"
+      }
+    },
+    "eyelid_blink": {
+      "left":  { "atlas_bbox_px": { "x0": 92,  "y0": 813, "x1": 192, "y1": 875, "w": 100, "h": 62 } },
+      "right": { "atlas_bbox_px": { "x0": 246, "y0": 813, "x1": 345, "y1": 875, "w": 99,  "h": 62 } },
+      "palette": {
+        "upper_yellow": "#F3D380",
+        "crease_shadow": "#783C0A"
+      },
+      "normalized_contour_profile": [
+        { "u": 0.10, "top_v": 0.339, "bot_v": 0.984 },
+        { "u": 0.25, "top_v": 0.097, "bot_v": 0.919 },
+        { "u": 0.50, "top_v": 0.000, "bot_v": 0.855 },
+        { "u": 0.75, "top_v": 0.097, "bot_v": 0.919 },
+        { "u": 0.90, "top_v": 0.323, "bot_v": 0.984 }
+      ]
+    },
+    "eye_smile_arc": {
+      "left":  { "atlas_bbox_px": { "x0": 432, "y0": 829, "x1": 533, "y1": 866, "w": 101, "h": 37 } },
+      "right": { "atlas_bbox_px": { "x0": 590, "y0": 829, "x1": 691, "y1": 866, "w": 101, "h": 37 } },
+      "stroke_median_hex": "#54362B",
+      "centerline_profile": [
+        { "u": 0.05, "center_v": 0.770, "thickness_px": 16 },
+        { "u": 0.20, "center_v": 0.432, "thickness_px": 17 },
+        { "u": 0.35, "center_v": 0.243, "thickness_px": 15 },
+        { "u": 0.50, "center_v": 0.189, "thickness_px": 15 },
+        { "u": 0.65, "center_v": 0.243, "thickness_px": 15 },
+        { "u": 0.80, "center_v": 0.432, "thickness_px": 17 },
+        { "u": 0.95, "center_v": 0.770, "thickness_px": 16 }
+      ]
+    }
+  },
+  "mouth_spec_ref": "naidan_mouth_spec.json"
+}

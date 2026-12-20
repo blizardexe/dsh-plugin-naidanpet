@@ -1,0 +1,1671 @@
+/*
+ * Plugin-owned interaction layer for the Naiwa pet.
+ * Visual language follows Naiwa's #dock (glass bar, pink accent) and the
+ * original naiwa bubble, while staying isolated under `.naiwa-scope`.
+ */
+
+.naiwa-scope {
+  position: fixed;
+  inset: 0;
+  pointer-events: none !important;
+  color: #4e4535;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+.naiwa-scope *,
+.naiwa-scope *::before,
+.naiwa-scope *::after {
+  /* Keep the source shell boxes' content-box geometry intact. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.naiwa-scope [hidden] {
+  display: none !important;
+}
+
+.naiwa-scope #robot {
+  /* Only real pet surfaces are hit-testable; the transparent corners of the
+     300×390 logical box must let the menu/bubble underneath receive pointer
+     events. A flood of pointer-events:auto on #robot made the whole box a
+     shield in the separate model helper window too. */
+  pointer-events: none;
+  right: 24px;
+  bottom: 96px;
+  left: auto;
+  top: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.naiwa-scope #robot[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.naiwa-scope .naiwa-live2d-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.naiwa-scope #naiwa_shell .naiwa_body {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-drag: none;
+  /* Scale from the lower-right corner like dsh-pet's size control. The body
+     and its oversized Live2D stage stay inside the character box instead of
+     growing past the viewport at >100% (CSS zoom grew toward bottom-right and
+     clipped hair against the window edge). */
+  scale: var(--naiwa-model-scale, 1);
+  translate: var(--naiwa-roll-x, 0px) 0px;
+  transform-origin: right bottom;
+}
+
+.naiwa-scope #naiwa_shell .naiwa-body-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  /* Egg silhouette from the fitted stage (idle/success/sleeping bounding
+     samples); generous enough for root sway/breath while the four transparent
+     corners stay click-through. The visual canvas is never clipped. */
+  clip-path: ellipse(33% 31% at 50.4% 43.5%);
+}
+
+.naiwa-scope #naiwa_shell .naiwa_body.naiwa-live2d-active {
+  background-image: none !important;
+}
+
+/* OML2D injects `#oml-stage` as position:fixed at the viewport bottom-right.
+   Inside our host it must be an absolute stage that keeps the model aligned to
+   the character box. `!important` wins over OML2D's inline animation styles. */
+.naiwa-scope #oml-stage {
+  position: absolute !important;
+  left: auto !important;
+  /* The enlarged stage lives completely inside the character box. The model
+     is offset inside it (pet-core viewportStage) so no part exceeds the
+     viewport/helper-window boundary at any model size. */
+  right: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+  z-index: 1 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+}
+
+.naiwa-scope #oml-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 1;
+  /* The bigger canvas must not turn its transparent margins into a giant
+     click shield over DSH. Pointer events hit .naiwa_body instead. */
+  pointer-events: none !important;
+}
+
+/* --------------------------------------------------------------- states -- */
+
+@keyframes naiwa-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes naiwa-think {
+  0%, 100% { transform: rotate(-1.4deg) translateY(0); }
+  50% { transform: rotate(1.4deg) translateY(-1px); }
+}
+
+@keyframes naiwa-working {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.008); }
+}
+
+@keyframes naiwa-waiting {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(-2px); }
+  60% { transform: translateX(2px); }
+}
+
+@keyframes naiwa-success {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-9px); }
+  55% { transform: translateY(0); }
+  75% { transform: translateY(-4px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes naiwa-error {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes naiwa-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes naiwa-spin {
+  to { transform: rotate(360deg); }
+}
+
+.naiwa-scope #robot[data-engine="static"][data-state="idle"] .naiwa_body {
+  animation: naiwa-float 4.8s ease-in-out infinite;
+}
+.naiwa-scope #robot.naiwa-sleeping[data-engine="static"][data-state="idle"] .naiwa_body {
+  animation: naiwa-float 8s ease-in-out infinite;
+}
+.naiwa-scope #robot[data-engine="static"][data-state="thinking"] .naiwa_body {
+  transform-origin: 50% 100%;
+  animation: naiwa-think 3.2s ease-in-out infinite;
+}
+.naiwa-scope #robot[data-engine="static"][data-state="working"] .naiwa_body {
+  transform-origin: 50% 100%;
+  animation: naiwa-working 1.05s ease-in-out infinite;
+}
+.naiwa-scope #robot[data-engine="static"][data-state="waiting"] .naiwa_body {
+  animation: naiwa-waiting 2.4s ease-in-out infinite;
+}
+.naiwa-scope #robot[data-engine="static"][data-state="success"] .naiwa_body {
+  animation: naiwa-success 0.85s ease 2;
+}
+.naiwa-scope #robot[data-engine="static"][data-state="error"] .naiwa_body {
+  animation: naiwa-error 0.5s ease 2;
+}
+
+/* Corner status badge */
+.naiwa-scope .naiwa-badge {
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  z-index: 95;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 180px;
+  padding: 2px 9px;
+  border: 1px solid rgba(217, 141, 136, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 252, 250, 0.9);
+  color: #5e4d28;
+  box-shadow: 0 2px 7px rgba(100, 82, 36, 0.14);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.naiwa-scope .naiwa-badge::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+.naiwa-scope .naiwa-badge[data-phase="thinking"]::before,
+.naiwa-scope .naiwa-badge[data-phase="waiting"]::before {
+  animation: naiwa-pulse 1.3s ease-in-out infinite;
+}
+.naiwa-scope .naiwa-badge[data-phase="working"]::before {
+  width: 9px;
+  height: 9px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  background: transparent;
+  animation: naiwa-spin 0.9s linear infinite;
+}
+.naiwa-scope .naiwa-badge[data-phase="success"] { color: #2d8a63; border-color: rgba(45, 138, 99, 0.45); }
+.naiwa-scope .naiwa-badge[data-phase="error"] { color: #c53939; border-color: rgba(197, 57, 57, 0.5); }
+.naiwa-scope .naiwa-badge[data-phase="sleeping"] { color: #6478a6; border-color: rgba(100, 120, 166, 0.45); }
+.naiwa-scope[data-theme="dark"] .naiwa-badge {
+  border-color: rgba(153, 173, 114, 0.5);
+  background: rgba(31, 38, 29, 0.88);
+  color: #efe5c3;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.naiwa-scope[data-theme="dark"] .naiwa-badge[data-phase="success"] { color: #7fe0b5; border-color: rgba(127, 224, 181, 0.45); }
+.naiwa-scope[data-theme="dark"] .naiwa-badge[data-phase="error"] { color: #ff9d9d; border-color: rgba(255, 157, 157, 0.5); }
+
+/* ------------------------------------------------------------- balloon -- */
+
+.naiwa-scope #robot_balloon {
+  position: relative;
+  z-index: 90;
+  font-size: 13px;
+  line-height: 1.55;
+  /* Scale visually around the tail corner so the bubble grows up/left without
+     reflowing the character box or detaching from the pet. */
+  scale: var(--naiwa-bubble-scale, 1);
+  transform-origin: right bottom;
+}
+
+/* Scroll inside the speech, never on .inner: .inner owns the out-of-flow
+   bubble tail pseudo-element, which overflow-y on .inner would clip. */
+.naiwa-scope .naiwa_balloon_pink .speech {
+  max-height: min(60vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.naiwa-scope .naiwa-speech {
+  word-break: break-word;
+}
+
+.naiwa-scope .naiwa-bubble-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(100, 82, 36, 0.22);
+  font-size: 10px;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+.naiwa-scope[data-theme="dark"] .naiwa-bubble-meta {
+  border-top-color: rgba(158, 174, 114, 0.25);
+}
+.naiwa-scope .naiwa-status-chip {
+  white-space: nowrap;
+}
+
+.naiwa-scope .naiwa-menu {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.naiwa-scope .naiwa-menu li {
+  margin: 2px 0;
+  line-height: 1.6;
+}
+.naiwa-scope .naiwa-menu .naiwa-symbol {
+  display: inline-block;
+  width: 1.4em;
+  color: inherit;
+}
+.naiwa-scope #robot_balloon .naiwa-menu a.nav {
+  color: #5e4d28;
+  cursor: pointer;
+  text-decoration: none;
+}
+.naiwa-scope #robot_balloon .naiwa-menu a.nav:hover {
+  color: #3e3528;
+  text-decoration: underline;
+}
+.naiwa-scope[data-theme="dark"] #robot_balloon .naiwa-menu a.nav {
+  color: #f2dda4;
+}
+.naiwa-scope[data-theme="dark"] #robot_balloon .naiwa-menu a.nav:hover {
+  color: #fff5d8;
+}
+.naiwa-scope .naiwa-menu hr.board {
+  margin: 6px 0;
+}
+.naiwa-scope .naiwa-menu-intro {
+  margin: 0;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.naiwa-scope .naiwa-menu-intro-editor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: default;
+}
+.naiwa-scope .naiwa-menu-greeting-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid rgba(100, 82, 36, 0.28);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.72);
+  color: inherit;
+  font: inherit;
+}
+.naiwa-scope .naiwa-menu-greeting-button {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.5);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+}
+.naiwa-scope[data-theme="dark"] .naiwa-menu-greeting-input {
+  border-color: rgba(158, 174, 114, 0.3);
+  background: rgba(26, 32, 24, 0.65);
+  color: #f3ecd7;
+}
+.naiwa-scope[data-theme="dark"] .naiwa-menu-greeting-button {
+  border-color: rgba(158, 174, 114, 0.3);
+  background: rgba(158, 174, 114, 0.08);
+}
+
+.naiwa-scope .naiwa-menu-dragmark {
+  opacity: 0.5;
+  letter-spacing: -1px;
+}
+
+.naiwa-scope .naiwa-menu-controls {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(100, 82, 36, 0.25);
+  display: grid;
+  gap: 7px;
+  cursor: default;
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-controls {
+  border-top-color: rgba(158, 174, 114, 0.28);
+}
+
+.naiwa-scope .naiwa-menu-control {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  cursor: default;
+}
+
+.naiwa-scope .naiwa-menu-control-label {
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.naiwa-scope .naiwa-menu-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 11px;
+  cursor: default;
+}
+
+.naiwa-scope .naiwa-menu-switch-row .naiwa-menu-control-label {
+  flex: 1 1 auto;
+}
+
+.naiwa-scope .naiwa-menu-switch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(100, 82, 36, 0.36);
+  border-radius: 999px;
+  background: rgba(100, 82, 36, 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.naiwa-scope .naiwa-menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fffaef;
+  box-shadow: 0 1px 3px rgba(110, 31, 48, 0.32), 0 0 0 1px rgba(100, 82, 36, 0.12);
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.naiwa-scope .naiwa-menu-switch[aria-checked="true"] {
+  border-color: #ae7f2b;
+  background: #b5882e;
+  box-shadow: inset 0 1px 2px rgba(123, 39, 57, 0.16);
+}
+
+.naiwa-scope .naiwa-menu-switch[aria-checked="true"]::after {
+  transform: translateX(18px);
+  background: #fffcf2;
+  box-shadow: 0 1px 3px rgba(110, 31, 48, 0.28);
+}
+
+.naiwa-scope .naiwa-menu-switch:focus-visible {
+  outline: 2px solid rgba(180, 137, 46, 0.68);
+  outline-offset: 2px;
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-switch {
+  border-color: rgba(158, 174, 114, 0.38);
+  background: rgba(158, 174, 114, 0.1);
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-switch::after {
+  background: #bdc6a4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(158, 174, 114, 0.14);
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-switch[aria-checked="true"] {
+  border-color: #99ad72;
+  background: #6e7e4d;
+  box-shadow: inset 0 1px 2px rgba(4, 22, 40, 0.35), 0 0 5px rgba(88, 183, 255, 0.14);
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-switch[aria-checked="true"]::after {
+  background: #fcf8eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-switch:focus-visible {
+  outline-color: #99ad72;
+}
+
+.naiwa-scope .naiwa-menu-range {
+  width: 100%;
+  min-width: 80px;
+  height: 16px;
+  margin: 0;
+  accent-color: #b5882e;
+  cursor: pointer;
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-range {
+  accent-color: #99ad72;
+}
+
+.naiwa-scope .naiwa-menu-value {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.naiwa-scope .naiwa-menu-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.naiwa-scope .naiwa-menu-mode {
+  border: 1px solid rgba(100, 82, 36, 0.3);
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: rgba(255, 255, 255, 0.58);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.naiwa-scope .naiwa-menu-mode.is-active {
+  border-color: #b5882e;
+  background: #f5deb1;
+  color: #493b22;
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-mode {
+  border-color: rgba(158, 174, 114, 0.35);
+  background: rgba(16, 28, 44, 0.55);
+}
+
+.naiwa-scope[data-theme="dark"] .naiwa-menu-mode.is-active {
+  border-color: #99ad72;
+  background: #2f3a2d;
+  color: #fff5d8;
+}
+
+.naiwa-scope .naiwa-menu-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  opacity: 0.68;
+}
+
+.naiwa-scope .naiwa-speech {
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.naiwa-scope #robot_balloon {
+  touch-action: none;
+}
+
+/* ---------------------------------------------------------------- dock -- */
+
+.naiwa-scope .naiwa-dock {
+  position: fixed;
+  right: 24px;
+  bottom: 12px;
+  z-index: 99;
+  pointer-events: auto;
+  font-size: 12px;
+}
+
+.naiwa-scope .naiwa-dock,
+.naiwa-scope .naiwa-dock * {
+  box-sizing: border-box;
+}
+
+.naiwa-scope .naiwa-dock .content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  position: relative;
+  color: #6d624d;
+  border-radius: 15px;
+  background: rgba(250, 250, 250, 0.8);
+  box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  background-clip: padding-box;
+}
+.naiwa-scope .naiwa-dock .naiwa-dock-grip {
+  flex: none;
+  width: 14px;
+  height: 28px;
+  margin: 0 2px 0 1px;
+  border-radius: 7px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #86785e;
+  opacity: 0.65;
+  background-image: radial-gradient(circle, currentColor 1.25px, transparent 1.5px);
+  background-size: 4px 4px;
+  background-position: center;
+  background-repeat: repeat;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock .naiwa-dock-grip {
+  color: #e4ddca;
+}
+.naiwa-scope .naiwa-dock .naiwa-dock-grip:hover {
+  opacity: 1;
+}
+.naiwa-scope .naiwa-dock .naiwa-dock-grip:active {
+  cursor: grabbing;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock .content {
+  background: rgba(59, 59, 59, 0.7);
+  color: #e4ddca;
+}
+
+.naiwa-scope .naiwa-dock ul {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.naiwa-scope .naiwa-dock li {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+.naiwa-scope .naiwa-dock button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 4px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: #6d624d;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease;
+  white-space: nowrap;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock button {
+  color: #e4ddca;
+}
+.naiwa-scope .naiwa-dock button:not(:disabled):hover {
+  color: #94701f;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock button:not(:disabled):hover {
+  color: #f1d99b;
+}
+.naiwa-scope .naiwa-dock button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.naiwa-scope .naiwa-dock button.is-open {
+  color: #94701f;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock button.is-open {
+  color: #f1d99b;
+}
+.naiwa-scope .naiwa-dock button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.naiwa-scope .naiwa-dock button.is-off .naiwa-dock-icon {
+  opacity: 0.45;
+}
+.naiwa-scope .naiwa-dock .naiwa-dock-icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+.naiwa-scope .naiwa-dock .naiwa-dock-glyph {
+  color: currentColor;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-dock img.naiwa-dock-icon {
+  filter: invert(1) brightness(0.85);
+}
+.naiwa-scope .naiwa-dock button:not(:disabled):hover .naiwa-dock-icon {
+  transform: translateY(-2px) scale(1.3);
+}
+.naiwa-scope .naiwa-dock button:not(:disabled):hover img.naiwa-dock-icon {
+  filter: brightness(0) saturate(100%) invert(72%) sepia(4%) saturate(4588%) hue-rotate(308deg) brightness(97%) contrast(94%);
+}
+
+/* --------------------------------------------------------------- panel -- */
+
+.naiwa-scope .naiwa-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 62px;
+  z-index: 98;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(396px, calc(100vw - 24px));
+  max-height: min(64vh, 540px);
+  border-radius: 15px;
+  background: rgba(250, 250, 250, 0.92);
+  color: #4e4535;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  pointer-events: auto;
+  font-size: 12px;
+}
+
+.naiwa-scope .naiwa-panel,
+.naiwa-scope .naiwa-panel * {
+  box-sizing: border-box;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-panel {
+  background: rgba(33, 37, 44, 0.92);
+  color: #f2ecd9;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(153, 173, 114, 0.2);
+}
+
+.naiwa-scope .naiwa-panel-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.naiwa-scope .naiwa-panel-close {
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.naiwa-scope .naiwa-panel-close:hover {
+  opacity: 1;
+  background: rgba(128, 128, 128, 0.14);
+}
+.naiwa-scope .naiwa-panel-hint {
+  flex: none;
+  margin: 0 14px 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.72;
+}
+
+.naiwa-scope .naiwa-skin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  padding: 0 12px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.naiwa-scope .naiwa-skin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 5px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-skin {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+.naiwa-scope .naiwa-skin:hover {
+  transform: translateY(-1px);
+  border-color: rgba(214, 166, 74, 0.8);
+}
+.naiwa-scope .naiwa-skin.is-selected {
+  border-color: #d6a64a;
+  background: rgba(214, 166, 74, 0.12);
+  box-shadow: 0 0 0 2px rgba(214, 166, 74, 0.25);
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-skin.is-selected {
+  border-color: #adbf7e;
+  background: rgba(153, 173, 114, 0.12);
+  box-shadow: 0 0 0 2px rgba(153, 173, 114, 0.25);
+}
+.naiwa-scope .naiwa-skin:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.naiwa-scope .naiwa-skin img {
+  display: block;
+  width: 58px;
+  height: 82px;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+.naiwa-scope .naiwa-skin-name {
+  display: block;
+  width: 100%;
+  text-align: center;
+  word-break: break-word;
+}
+.naiwa-scope .naiwa-skin-tag {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgba(214, 166, 74, 0.88);
+  color: #fffaf0;
+  font-size: 9px;
+  line-height: 14px;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-skin-tag {
+  background: rgba(35, 112, 170, 0.92);
+}
+
+.naiwa-scope .naiwa-panel-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 10px;
+  padding: 9px 14px 11px;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+  font-size: 11px;
+}
+.naiwa-scope .naiwa-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.naiwa-scope .naiwa-toggle input {
+  accent-color: #d6a64a;
+}
+.naiwa-scope .naiwa-link-button {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: #9e7526;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+.naiwa-scope[data-host-theme="dark"] .naiwa-link-button {
+  color: #c3d497;
+}
+.naiwa-scope .naiwa-panel-engine {
+  flex-basis: 100%;
+  opacity: 0.62;
+  font-size: 10px;
+}
+.naiwa-scope .naiwa-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Deliberately no width-responsive pet/layout overrides. DSH animates its
+ * startup window from a small rect to the final size; changing margins or
+ * shell sizes inside those media queries made the model jump. The helper
+ * mirrors DSH's viewport and uses these same fixed values. */
+
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-scope #robot[data-engine="static"] .naiwa_body {
+    animation: none !important;
+  }
+  .naiwa-scope .naiwa-badge::before {
+    animation: none !important;
+  }
+  .naiwa-scope .naiwa-dock button:not(:disabled):hover .naiwa-dock-icon {
+    transform: none;
+  }
+  .naiwa-scope .naiwa-skin:hover {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------- line editor ---- */
+
+.naiwa-scope.naiwa-line-editor-scope {
+  z-index: 10000;
+}
+
+.naiwa-line-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(30, 18, 24, 0.32);
+  pointer-events: auto;
+}
+
+.naiwa-line-editor {
+  display: flex;
+  flex-direction: column;
+  width: min(700px, 100%);
+  max-height: min(88vh, 760px);
+  box-sizing: border-box;
+  padding: 15px 17px 13px;
+  border: 1px solid rgba(100, 82, 36, 0.22);
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #2d2a21;
+  box-shadow: 0 18px 50px rgba(45, 20, 30, 0.3);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor {
+  border-color: rgba(158, 174, 114, 0.28);
+  background: #20271f;
+  color: #dce9f7;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+}
+
+.naiwa-line-editor button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.naiwa-line-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.naiwa-line-editor-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.naiwa-line-editor-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(100, 82, 36, 0.1);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.naiwa-line-editor-close:hover {
+  background: rgba(100, 82, 36, 0.2);
+}
+
+.naiwa-line-editor-hint {
+  margin: 6px 0 9px;
+  opacity: 0.72;
+  font-size: 11px;
+}
+
+.naiwa-line-editor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.naiwa-line-editor-tab {
+  padding: 3px 8px;
+  border: 1px solid rgba(100, 82, 36, 0.22);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+
+.naiwa-line-editor-tab.is-active {
+  border-color: #b0862e;
+  background: #f6bfca;
+  color: #493b22;
+  font-weight: 700;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-tab {
+  border-color: rgba(158, 174, 114, 0.3);
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-tab.is-active {
+  border-color: #99ad72;
+  background: #2f3a2d;
+  color: #fff5d8;
+}
+
+.naiwa-line-editor-form {
+  padding: 8px 10px 7px;
+  border-radius: 12px;
+  background: rgba(100, 82, 36, 0.065);
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-form {
+  background: rgba(158, 174, 114, 0.075);
+}
+
+.naiwa-line-editor-form-label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.naiwa-line-editor-text {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: 180px;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #2d2a21;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-text {
+  border-color: rgba(158, 174, 114, 0.3);
+  background: rgba(26, 32, 24, 0.75);
+  color: #f3ecd7;
+}
+
+.naiwa-line-editor-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.naiwa-line-editor-form-actions button {
+  padding: 3px 10px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-form-actions button {
+  border-color: rgba(158, 174, 114, 0.3);
+  background: rgba(158, 174, 114, 0.08);
+}
+
+.naiwa-line-editor-form-actions .naiwa-line-editor-primary {
+  border-color: #b0862e;
+  background: #b5882e;
+  color: #fffaf0;
+  font-weight: 700;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-form-actions .naiwa-line-editor-primary {
+  border-color: #99ad72;
+  background: #2c6b9d;
+}
+
+.naiwa-line-editor-counter {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.naiwa-line-editor-notice {
+  min-height: 1.4em;
+  margin: 3px 0 0;
+  font-size: 10px;
+  color: #b5324d;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-notice {
+  color: #dbe4bd;
+}
+
+.naiwa-line-editor-list-title {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.naiwa-line-editor-list {
+  flex: 1 1 auto;
+  min-height: 60px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.naiwa-line-editor-empty {
+  padding: 16px 4px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.naiwa-line-editor-row {
+  padding: 6px 7px 5px;
+  border-bottom: 1px solid rgba(100, 82, 36, 0.12);
+  border-radius: 7px;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-row {
+  border-bottom-color: rgba(158, 174, 114, 0.14);
+}
+
+.naiwa-line-editor-row.is-editing {
+  background: rgba(180, 137, 46, 0.1);
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-row.is-editing {
+  background: rgba(158, 174, 114, 0.1);
+}
+
+.naiwa-line-editor-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  opacity: 0.72;
+}
+
+.naiwa-line-editor-tag {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(100, 82, 36, 0.11);
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-tag {
+  background: rgba(158, 174, 114, 0.14);
+}
+
+.naiwa-line-editor-row-text {
+  margin: 2px 0 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.naiwa-line-editor-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.naiwa-line-editor-row-actions button {
+  padding: 1px 6px;
+  border: 1px solid rgba(100, 82, 36, 0.2);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 10px;
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-row-actions button {
+  border-color: rgba(158, 174, 114, 0.25);
+}
+
+.naiwa-line-editor-row-actions button:hover {
+  background: rgba(100, 82, 36, 0.12);
+}
+
+[data-host-theme="dark"] .naiwa-line-editor-row-actions button:hover {
+  background: rgba(158, 174, 114, 0.14);
+}
+
+/* ------------------------------------------------- helper solid surfaces --
+ * The Electron helper is a transparent topmost window over the DSH window.
+ * Chromium's backdrop-filter cannot blur pixels that belong to the other
+ * window, so the translucent glass bubble/menu/dock let DSH editor text show
+ * straight through and it looks like overlapping UI when the pet moves.
+ * Use visually equivalent solid surfaces only inside the helper; the normal
+ * DSH page keeps its original frosted glass.
+ */
+html.naiwa-desktop-helper .naiwa-scope .naiwa_balloon_pink .inner {
+  background: linear-gradient(to bottom, rgb(248, 233, 227) 0, rgb(251, 245, 239) 34px, rgb(253, 252, 248) 96px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.naiwa-desktop-helper .naiwa-scope .naiwa_balloon_pink .inner::after {
+  background: linear-gradient(to bottom, rgb(248, 233, 227) 0, rgb(251, 245, 239) 34px, rgb(253, 252, 248) 96px);
+}
+html.naiwa-desktop-helper .naiwa-scope[data-theme="dark"] .naiwa_balloon_pink .inner {
+  background: linear-gradient(to bottom, rgb(14, 20, 31) 0, rgb(10, 16, 26) 34px, rgb(6, 11, 20) 96px);
+}
+html.naiwa-desktop-helper .naiwa-scope[data-theme="dark"] .naiwa_balloon_pink .inner::after {
+  background: linear-gradient(to bottom, rgb(14, 20, 31) 0, rgb(10, 16, 26) 34px, rgb(6, 11, 20) 96px);
+}
+html.naiwa-desktop-helper .naiwa-scope .naiwa-dock .content {
+  background: rgb(250, 250, 250);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.naiwa-desktop-helper .naiwa-scope[data-host-theme="dark"] .naiwa-dock .content {
+  background: rgb(59, 59, 59);
+}
+html.naiwa-desktop-helper .naiwa-scope .naiwa-panel {
+  background: rgb(250, 250, 250);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.naiwa-desktop-helper .naiwa-scope[data-host-theme="dark"] .naiwa-panel {
+  background: rgb(33, 37, 44);
+}
+html.naiwa-desktop-helper .naiwa-scope .naiwa-badge {
+  background: rgb(255, 252, 250);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.naiwa-desktop-helper .naiwa-scope[data-theme="dark"] .naiwa-badge {
+  background: rgb(31, 38, 29);
+}
+
+/* The helper BrowserWindow is only as large as the visible pet UI, while the
+ * document keeps a DSH-sized virtual viewport (set in preview.js). Use that
+ * virtual size for the few viewport-relative limits so menu/panel/editor
+ * layout stays identical to the page. */
+html.naiwa-desktop-helper .naiwa-scope .naiwa_balloon_pink .speech {
+  max-height: min(calc(var(--naiwa-virtual-height, 100vh) * 0.6), 320px);
+}
+html.naiwa-desktop-helper .naiwa-scope .naiwa-panel {
+  width: min(396px, calc(var(--naiwa-virtual-width, 100vw) - 24px));
+  max-height: min(calc(var(--naiwa-virtual-height, 100vh) * 0.64), 540px);
+}
+html.naiwa-desktop-helper .naiwa-line-editor {
+  max-height: min(calc(var(--naiwa-virtual-height, 100vh) * 0.88), 760px);
+}
+
+/* Hiding the model must not hide the bubble: the balloon is positioned by its
+ * own viewport anchor (set inline from settings.bubbleAnchor), so only the
+ * model body/badge are made invisible here. */
+.naiwa-scope #robot.naiwa-pet-hidden #naiwa-ui > :not(#robot_balloon):not(#naiwa-menu-bubble),
+.naiwa-scope #robot.naiwa-pet-hidden #oml-stage {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.naiwa-scope #robot.naiwa-pet-hidden {
+  pointer-events: none !important;
+}
+.naiwa-scope #robot.naiwa-pet-hidden #robot_balloon,
+.naiwa-scope #robot.naiwa-pet-hidden #naiwa-menu-bubble {
+  pointer-events: auto !important;
+}
+
+/* Desktop helper: one transparent window per independent individual (model,
+ * bubble/menu, dock/main menu). Each window renders the same page but only
+ * owns and shows its own layer, so moving or hiding one cannot resize/
+ * re-transform the windows of the other two. */
+html[data-naiwa-layer="model"] .naiwa-scope #robot_balloon,
+html[data-naiwa-layer="model"] .naiwa-scope #naiwa-menu-bubble,
+html[data-naiwa-layer="model"] .naiwa-scope .naiwa-dock,
+html[data-naiwa-layer="model"] .naiwa-scope .naiwa-panel,
+html[data-naiwa-layer="model"] .naiwa-line-editor-scope {
+  display: none !important;
+}
+html[data-naiwa-layer="bubble"] .naiwa-scope #robot #naiwa-ui > *:not(#robot_balloon),
+html[data-naiwa-layer="bubble"] .naiwa-scope #oml-stage,
+html[data-naiwa-layer="bubble"] .naiwa-scope .naiwa-badge,
+html[data-naiwa-layer="bubble"] .naiwa-scope .naiwa-dock,
+html[data-naiwa-layer="bubble"] .naiwa-scope .naiwa-panel {
+  display: none !important;
+}
+html[data-naiwa-layer="dock"] .naiwa-scope #robot,
+html[data-naiwa-layer="dock"] .naiwa-line-editor-scope {
+  display: none !important;
+}
+
+html[data-naiwa-layer="menu"] .naiwa-scope #robot #naiwa-ui > *:not(#naiwa-menu-bubble),
+html[data-naiwa-layer="menu"] .naiwa-scope #robot_balloon,
+html[data-naiwa-layer="menu"] .naiwa-scope .naiwa-dock,
+html[data-naiwa-layer="menu"] .naiwa-scope .naiwa-panel {
+  display: none !important;
+}
+html[data-naiwa-layer="lineEditor"] .naiwa-scope #robot,
+html[data-naiwa-layer="lineEditor"] .naiwa-scope .naiwa-dock,
+html[data-naiwa-layer="lineEditor"] .naiwa-scope .naiwa-panel {
+  display: none !important;
+}
+
+/* ------------------------------------------------- statement packages ---- */
+.naiwa-line-editor { width: min(900px, 100%); }
+.naiwa-line-editor-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.66);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+[data-host-theme="dark"] .naiwa-line-editor-search {
+  border-color: rgba(158, 174, 114, 0.3);
+  background: rgba(26, 32, 24, 0.65);
+  color: #f3ecd7;
+}
+.naiwa-line-editor-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 12px;
+  overflow: hidden;
+}
+.naiwa-line-editor-packs {
+  display: flex;
+  flex: 0 0 192px;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+  border-right: 1px solid rgba(100, 82, 36, 0.14);
+  scrollbar-width: thin;
+}
+[data-host-theme="dark"] .naiwa-line-editor-packs {
+  border-right-color: rgba(158, 174, 114, 0.16);
+}
+.naiwa-line-editor-pack-title {
+  margin: 0 0 3px;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.76;
+}
+.naiwa-line-editor-pack {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px;
+  border-radius: 7px;
+}
+.naiwa-line-editor-pack.is-selected {
+  background: rgba(180, 137, 46, 0.14);
+}
+[data-host-theme="dark"] .naiwa-line-editor-pack.is-selected {
+  background: rgba(158, 174, 114, 0.14);
+}
+.naiwa-line-editor-pack-toggle { flex: none; margin: 0; accent-color: #b0862e; }
+[data-host-theme="dark"] .naiwa-line-editor-pack-toggle { accent-color: #99ad72; }
+.naiwa-line-editor-pack-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 2px;
+  border: 0;
+  background: transparent;
+  font-size: 11px !important;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.naiwa-line-editor-pack-create { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.naiwa-line-editor-new-pack {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+}
+[data-host-theme="dark"] .naiwa-line-editor-new-pack { border-color: rgba(158, 174, 114, 0.3); background: rgba(26, 32, 24, 0.65); color: #f3ecd7; }
+.naiwa-line-editor-pack-create button,
+.naiwa-line-editor-delete-pack {
+  padding: 3px 7px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 10px;
+}
+[data-host-theme="dark"] .naiwa-line-editor-pack-create button,
+[data-host-theme="dark"] .naiwa-line-editor-delete-pack { border-color: rgba(158, 174, 114, 0.3); }
+.naiwa-line-editor-delete-pack { margin-top: 5px; color: #b5324d; }
+[data-host-theme="dark"] .naiwa-line-editor-delete-pack { color: #dbe4bd; }
+.naiwa-line-editor-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.naiwa-line-editor-category-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  font-size: 10px;
+}
+.naiwa-line-editor-category {
+  padding: 2px 5px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  font: inherit;
+}
+[data-host-theme="dark"] .naiwa-line-editor-category { border-color: rgba(158, 174, 114, 0.3); background: rgba(26, 32, 24, 0.65); color: #f3ecd7; }
+.naiwa-line-editor-pack-tag { opacity: 0.75; }
+
+/* ------------------------------------------- independent menu & colours -- */
+.naiwa-scope #naiwa-menu-bubble {
+  position: relative;
+  z-index: 91;
+  font-size: 13px;
+  line-height: 1.55;
+  /* Keep the main menu at a fixed size. bubbleScale is for the speech
+     bubble only; scaling this panel also moved the size slider under the
+     pointer and fed back into its own anchor measurements. */
+}
+.naiwa-scope #naiwa-menu-bubble .naiwa-menu a.nav { color: #5e4d28; cursor: pointer; text-decoration: none; }
+.naiwa-scope #naiwa-menu-bubble .naiwa-menu a.nav:hover { color: #3e3528; text-decoration: underline; }
+.naiwa-scope[data-theme="dark"] #naiwa-menu-bubble .naiwa-menu a.nav { color: #f2dda4; }
+.naiwa-scope[data-theme="dark"] #naiwa-menu-bubble .naiwa-menu a.nav:hover { color: #fff5d8; }
+.naiwa-scope .naiwa-status-note { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+
+.naiwa-menu-section-title {
+  margin: 4px 0 0;
+  padding-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.62;
+}
+.naiwa-scope .naiwa-menu-switch-row .naiwa-menu-action-button { flex: none; padding: 3px 8px; }
+.naiwa-scope .naiwa-menu-action-button:disabled { opacity: .5; cursor: default; }
+.naiwa-menu-button-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.naiwa-menu-action-button {
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  border: 1px solid rgba(100, 82, 36, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.46);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-theme="dark"] .naiwa-menu-action-button { border-color: rgba(158, 174, 114, 0.3); background: rgba(158, 174, 114, 0.08); }
+
+.naiwa-style-row { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: center; }
+.naiwa-style-label { font-size: 12px; font-weight: 600; }
+.naiwa-style-swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.naiwa-style-swatch { width: 20px; height: 20px; padding: 0; border: 1px solid rgba(85, 71, 44, 0.3); border-radius: 50%; }
+.naiwa-style-color { width: 30px; height: 24px; padding: 0; border: 1px solid rgba(85, 71, 44, 0.25); border-radius: 5px; background: transparent; }
+.naiwa-style-text { grid-column: 2 / -1; box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid rgba(100, 82, 36, 0.25); border-radius: 7px; background: rgba(255, 255, 255, 0.7); color: inherit; font: inherit; font-size: 12px; }
+[data-host-theme="dark"] .naiwa-style-text { border-color: rgba(158, 174, 114, 0.3); background: rgba(26, 32, 24, 0.65); color: #f3ecd7; }
+.naiwa-line-editor-head { user-select: none; -webkit-user-select: none; }
+.naiwa-line-editor-pack-delete { flex: none; width: 19px; height: 19px; padding: 0; border: 1px solid rgba(100, 82, 36, 0.25); border-radius: 50%; background: transparent; font-size: 12px; line-height: 16px; }
+.naiwa-line-editor-line-toggle { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; cursor: pointer; white-space: nowrap; }
+.naiwa-line-editor-row.is-line-hidden .naiwa-line-editor-row-text { opacity: 0.42; text-decoration: line-through; }
+/* Unified cursor: the whole pet UI (model, bubbles, menus, dock, panels and
+   editor windows) always shows the normal arrow cursor. */
+html .naiwa-scope,
+html .naiwa-scope * { cursor: default !important; }
+.naiwa-scope .naiwa-menu-close {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  opacity: 0.62;
+}
+.naiwa-scope .naiwa-menu-close:hover,
+.naiwa-scope .naiwa-menu-close:focus-visible { opacity: 1; background: rgba(180, 137, 46, 0.16); outline: none; }
+.naiwa-scope #naiwa-menu-bubble .naiwa-menu-intro { padding-right: 2px; }
+/* Keep the native vertical scrollbar clear of the top-right close button. */
+.naiwa-scope #naiwa-menu-bubble .speech { margin-right: 28px; }
+.naiwa-line-editor-status {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 10px;
+  padding: 8px 10px 10px;
+  border: 1px solid rgba(100, 82, 36, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.32);
+}
+.naiwa-line-editor-status-title { margin: 0; font-size: 11px; font-weight: 700; color: #5e4d28; letter-spacing: 0.04em; }
+[data-theme="dark"] .naiwa-line-editor-status { border-color: rgba(158, 174, 114, 0.2); background: rgba(124, 175, 236, 0.06); }
+[data-theme="dark"] .naiwa-line-editor-status-title { color: #f2dda4; }
+.naiwa-line-editor-status-reset { justify-self: start; padding: 3px 10px; border: 1px solid rgba(100, 82, 36, 0.25); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 11px; }
+[data-theme="dark"] .naiwa-line-editor-status-reset { border-color: rgba(158, 174, 114, 0.3); }
+/* The status badge is part of the model window surface. Make it hit-testable
+   so a drag/click that starts on “思考中” also moves or activates the pet. */
+.naiwa-scope .naiwa-badge { pointer-events: auto; }
+/* Page-layer badge is a helper-managed overlay too: never leave an old
+   “思考中” pill at the previous model position while the helper window moves. */
+.naiwa-scope #robot.naiwa-pet-hidden .naiwa-badge { display: none !important; }
+
+/* =========================================================================
+   Naiwa private-trial base shell (independent layout, honey + cream theme)
+   ========================================================================= */
+.naiwa-scope {
+  --naiwa-pet-text: #57452a;
+  --naiwa-pet-link: #5e5024;
+  --naiwa-pet-link-hover: #94651a;
+  --naiwa-ui-accent: #9a6b19;
+  --naiwa-paper-line: rgba(169, 131, 66, 0.62);
+  --naiwa-paper-top: rgba(255, 252, 242, 0.96);
+  --naiwa-paper-bottom: rgba(255, 247, 226, 0.92);
+  --naiwa-shadow: rgba(103, 76, 25, 0.18);
+  color: var(--naiwa-pet-text);
+  font-size: 13px;
+}
+.naiwa-scope .naiwa-ui-stage,
+.naiwa-scope #naiwa_shell .ui_12 {
+  box-sizing: border-box;
+  position: relative;
+  width: 300px;
+  height: 390px;
+  margin: 0;
+  padding: 0;
+}
+.naiwa-scope #robot {
+  width: 300px;
+  height: 390px;
+  position: fixed;
+  /* Keep #robot as a flat layer (no z-index) exactly like the reference:
+     the child priority order (badge 95 > menu 91 > bubble 90, below dock 99
+     and panel 98, editor 10000) must participate in the same stacking
+     context instead of being trapped inside a new one. */
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.naiwa-scope #naiwa_shell {
+  position: relative;
+  display: block;
+  width: 300px;
+  height: 390px;
+}
+.naiwa-scope #naiwa_shell .naiwa_body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: visible;
+  background: url("../art/static-idle.png") no-repeat center bottom / contain;
+  transition: filter 0.25s ease;
+}
+.naiwa-scope #naiwa_shell .naiwa_body.naiwa-live2d-active {
+  background-image: none !important;
+}
+.naiwa-scope .naiwa_balloon_pink {
+  position: relative;
+  z-index: 90;
+  width: 332px;
+  margin-left: -338px;
+  color: var(--naiwa-pet-text);
+  pointer-events: auto;
+}
+.naiwa-scope .naiwa_balloon_pink .inner {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 50px;
+  padding: 10px 13px;
+  border: 1px solid var(--naiwa-paper-line);
+  border-radius: 17px 17px 5px 17px;
+  background: linear-gradient(180deg, var(--naiwa-paper-top), var(--naiwa-paper-bottom));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.72) inset, 0 5px 18px var(--naiwa-shadow);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--naiwa-pet-text);
+}
+.naiwa-scope .naiwa_balloon_pink .inner::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  bottom: 11px;
+  width: 13px;
+  height: 13px;
+  background: var(--naiwa-paper-bottom);
+  border-right: 1px solid var(--naiwa-paper-line);
+  border-bottom: 1px solid var(--naiwa-paper-line);
+  border-bottom-right-radius: 3px;
+  transform: rotate(-42deg);
+  pointer-events: none;
+}
+.naiwa-scope[data-theme="dark"] {
+  --naiwa-pet-text: #f2ebda;
+  --naiwa-pet-link: #f4e3b7;
+  --naiwa-pet-link-hover: #ffe3a2;
+  --naiwa-ui-accent: #f0cd76;
+  --naiwa-paper-line: rgba(158, 169, 117, 0.58);
+  --naiwa-paper-top: rgba(38, 44, 33, 0.96);
+  --naiwa-paper-bottom: rgba(27, 33, 26, 0.93);
+  --naiwa-shadow: rgba(0, 0, 0, 0.34);
+}
+.naiwa-scope[data-theme="dark"] .naiwa_balloon_pink .inner {
+  border-color: var(--naiwa-paper-line);
+  color: var(--naiwa-pet-text);
+  box-shadow: 0 1px 0 rgba(226, 235, 190, 0.08) inset, 0 8px 24px var(--naiwa-shadow);
+}
+.naiwa-scope[data-theme="dark"] .naiwa_balloon_pink .inner::after {
+  background: var(--naiwa-paper-bottom);
+  border-color: var(--naiwa-paper-line);
+}
+.naiwa-scope .naiwa-bubble-meta {
+  border-top-color: rgba(154, 107, 25, 0.27);
+}
+.naiwa-scope[data-theme="dark"] .naiwa-bubble-meta {
+  border-top-color: rgba(158, 169, 117, 0.32);
+}
+.naiwa-scope #robot.naiwa-pet-hidden,
+.naiwa-scope #robot.naiwa-pet-hidden .naiwa_body {
+  background: none !important;
+}
+@keyframes naiwa-static-roll {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-52px) rotate(-180deg); }
+  50% { transform: translateX(-104px) rotate(-360deg); }
+  75% { transform: translateX(-52px) rotate(-180deg); }
+}
+.naiwa-scope #robot[data-engine="static"] .naiwa_body {
+  animation: naiwa-float 4.8s ease-in-out infinite;
+}
+.naiwa-scope #robot[data-engine="static"][data-rolling="true"]:not(.naiwa-sleeping) .naiwa_body {
+  transform-origin: 50% 62%;
+  animation: naiwa-static-roll 5.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-scope #robot[data-engine="static"] .naiwa_body { animation-duration: 16s; }
+  .naiwa-scope #robot[data-engine="static"][data-rolling="true"]:not(.naiwa-sleeping) .naiwa_body { animation-duration: 12s; }
+}

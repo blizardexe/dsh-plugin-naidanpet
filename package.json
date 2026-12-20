@@ -1,0 +1,75 @@
+{
+  "name": "dsh-plugin-naiwapet",
+  "version": "1.0.0",
+  "description": "I'm Naidan, your desktop pet for DeepSeek Harness. I can be dragged anywhere or float on your desktop, react with realtime expressions and gaze tracking, switch between light and warm-night skins, chirp like a lark, speak custom lines, and roll around.",
+  "type": "module",
+  "license": "MIT",
+  "author": "blizardexe",
+  "homepage": "https://github.com/blizardexe/dsh-plugin-naiwapet#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blizardexe/dsh-plugin-naiwapet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/blizardexe/dsh-plugin-naiwapet/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "desktop-pet"
+  ],
+  "icon": "icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.2",
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "desktop-host.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "preview.html",
+    "desktop.html",
+    "desktop",
+    "assets/art",
+    "assets/chirps/lark",
+    "assets/ui",
+    "assets/icon-180.png",
+    "docs",
+    "scripts",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE",
+    "screenshots.json"
+  ],
+  "scripts": {
+    "test": "node test/host-state.test.mjs && node test/core-assets.test.mjs && node test/client-smoke.test.mjs && node test/voice.test.mjs && node test/gaze.test.mjs",
+    "preview": "node scripts/preview-server.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-session-status",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
+    }
+  }
+}

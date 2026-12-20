@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.0.0",
+  "module_id": "naidan_mouth",
+  "reference_canvas_px": { "width": 560, "height": 554 },
+  "atlas_canvas_px": { "width": 1024, "height": 1024 },
+  "placement_in_reference": {
+    "anchor_relative_to_body_center_px": { "dx": 2.0, "dy": -110.0 },
+    "anchor_relative_to_body_norm": { "dx": 0.0052, "dy": -0.2450 },
+    "eye_to_mouth_vertical_px": 29.75,
+    "mouth_y_from_body_top_ratio": 0.2550,
+    "width_px": 86,
+    "width_over_body_width": 0.2228,
+    "pivot_local_norm": { "x": 0.50, "y": 0.40 },
+    "z_index": 60
+  },
+  "ref_mouth_crease_curve_px": [
+    { "x": 238, "y": 178, "color": "#BB8F33" },
+    { "x": 248, "y": 182, "color": "#9A6523" },
+    { "x": 258, "y": 184, "color": "#8E5A17" },
+    { "x": 268, "y": 184, "color": "#955C22" },
+    { "x": 279, "y": 184, "color": "#A36A32" },
+    { "x": 290, "y": 184, "color": "#945B21" },
+    { "x": 300, "y": 182, "color": "#905E19" },
+    { "x": 310, "y": 179, "color": "#81470B" },
+    { "x": 320, "y": 183, "color": "#E0AD53" }
+  ],
+  "palette": {
+    "ref_beak_upper_highlight": "#F3D884",
+    "ref_mouth_crease_center": "#ECD08C",
+    "ref_mouth_corner_left": "#F6CE70",
+    "ref_mouth_corner_right": "#ECC062",
+    "ref_chin_shadow_below": "#C59F60",
+    "atlas_closed_upper_lip": "#F0D98B",
+    "atlas_closed_crease": "#A97337",
+    "atlas_closed_lower_lip": "#CD9A47",
+    "atlas_open_inner_cavity_median": "#58210B",
+    "atlas_open_inner_cavity_center": "#59200C",
+    "atlas_open_warm_inner_lip": "#CE9C51"
+  },
+  "states": {
+    "mouth_closed": {
+      "atlas_bbox_px": { "x0": 318, "y0": 928, "x1": 414, "y1": 984, "w": 96, "h": 56 },
+      "atlas_uv": { "u0": 0.3105, "v0": 0.9062, "u1": 0.4043, "v1": 0.9609 },
+      "atlas_center_px": { "x": 365.5, "y": 955.5 },
+      "ref_target_size_px": { "w": 86, "h": 31 },
+      "normalized_contour_profile": [
+        { "u": 0.05, "top_v": 0.339, "bot_v": 0.607, "height_ratio": 0.268 },
+        { "u": 0.15, "top_v": 0.304, "bot_v": 0.750, "height_ratio": 0.446 },
+        { "u": 0.30, "top_v": 0.143, "bot_v": 0.929, "height_ratio": 0.786 },
+        { "u": 0.50, "top_v": 0.000, "bot_v": 0.982, "height_ratio": 0.982 },
+        { "u": 0.70, "top_v": 0.143, "bot_v": 0.929, "height_ratio": 0.786 },
+        { "u": 0.85, "top_v": 0.286, "bot_v": 0.768, "height_ratio": 0.482 },
+        { "u": 0.95, "top_v": 0.339, "bot_v": 0.643, "height_ratio": 0.304 }
+      ]
+    },
+    "mouth_open": {
+      "atlas_bbox_px": { "x0": 609, "y0": 922, "x1": 706, "y1": 990, "w": 97, "h": 68 },
+      "atlas_uv": { "u0": 0.5947, "v0": 0.9004, "u1": 0.6895, "v1": 0.9668 },
+      "atlas_center_px": { "x": 657.0, "y": 955.5 },
+      "ref_target_size_px": { "w": 86, "h": 42 },
+      "inner_cavity": {
+        "size_px_in_atlas": { "w": 83, "h": 24 },
+        "relative_center_in_bbox_px": { "x": 48.0, "y": 41.5 },
+        "median_color": "#58210B",
+        "center_color": "#59200C"
+      },
+      "normalized_contour_profile": [
+        { "u": 0.05, "top_v": 0.338, "bot_v": 0.574, "height_ratio": 0.235 },
+        { "u": 0.15, "top_v": 0.279, "bot_v": 0.735, "height_ratio": 0.456 },
+        { "u": 0.30, "top_v": 0.147, "bot_v": 0.897, "height_ratio": 0.750 },
+        { "u": 0.50, "top_v": 0.000, "bot_v": 0.985, "height_ratio": 0.985 },
+        { "u": 0.70, "top_v": 0.118, "bot_v": 0.912, "height_ratio": 0.794 },
+        { "u": 0.85, "top_v": 0.279, "bot_v": 0.750, "height_ratio": 0.471 },
+        { "u": 0.95, "top_v": 0.324, "bot_v": 0.588, "height_ratio": 0.265 }
+      ]
+    }
+  },
+  "mesh_and_deformation_rules": {
+    "recommended_grid": { "cols": 7, "rows": 5, "note": "横向 7 列对应 normalized_contour_profile 的 7 个采样点，纵向 5 行覆盖上喙脊/上唇/嘴缝/下唇/下巴阴影" },
+    "parallax_multiplier_on_body_angle": 1.25,
+    "mouth_open_transition": {
+      "param_id": "ParamMouthOpenY",
+      "range": [0.0, 1.0],
+      "crossfade_window": [0.15, 0.45],
+      "mouth_closed_opacity": "1.0 - smoothstep(0.15, 0.45, ParamMouthOpenY)",
+      "mouth_open_opacity": "smoothstep(0.15, 0.45, ParamMouthOpenY)",
+      "mouth_open_scale_y": "0.65 + ParamMouthOpenY * 0.55"
+    }
+  }
+}
