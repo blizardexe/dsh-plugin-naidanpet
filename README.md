@@ -2,7 +2,9 @@
 
 奶蛋The Pet，你的专属桌面宠物。可以在屏幕上自由拖拽或悬浮显示，用实时表情与眼神跟随你的操作，随时陪伴你的 DeepSeek Harness 使用体验。
 
-![奶蛋空闲状态](docs/screenshots/naidan-idle.png)
+## 最终效果
+
+![奶蛋桌宠在 DeepSeek Harness 中的最终效果](docs/screenshots/naidan-final.png)
 
 ## 安装
 
