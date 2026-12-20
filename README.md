@@ -25,8 +25,19 @@ dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naidanpet
 - **自定义台词与滚蛋模式**：奶蛋支持自由编辑专属台词，也可以开启趣味滚蛋模式在屏幕间滚动玩耍。
 - **自由拖拽与桌面悬浮**：奶蛋既可以在应用内陪伴，也可以悬浮显示在桌面上，拖动到你喜欢的任意位置。
 
-看看别人怎么说：
+## 看看别人是怎么说的
 
+### Claude（Anthropic）
+
+![橙发少女抱着奶蛋，介绍摸脸、戳肚子和碰到小脚时的互动反应](docs/screenshots/Claude.jpg)
+
+### GPT（OpenAI）
+
+![GPT 龙娘抱着奶蛋，介绍眼神跟随、百灵鸟叫声和任务完成时的报喜动作](docs/screenshots/GPT.png)
+
+### Gemini（Google）
+
+![哈基米猫娘抱着奶蛋，介绍双主题皮肤、表情变化和自定义台词](docs/screenshots/Gemini.jpeg)
 
 ## 截图
 
