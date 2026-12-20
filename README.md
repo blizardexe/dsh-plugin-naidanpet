@@ -27,15 +27,15 @@ dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naidanpet
 
 ## 看看别人是怎么说的
 
-### Claude（Anthropic）
+### Claude
 
 ![橙发少女抱着奶蛋，介绍摸脸、戳肚子和碰到小脚时的互动反应](docs/screenshots/Claude.jpg)
 
-### GPT（OpenAI）
+### GPT
 
 ![GPT 龙娘抱着奶蛋，介绍眼神跟随、百灵鸟叫声和任务完成时的报喜动作](docs/screenshots/GPT.png)
 
-### Gemini（Google）
+### Gemini
 
 ![哈基米猫娘抱着奶蛋，介绍双主题皮肤、表情变化和自定义台词](docs/screenshots/Gemini.jpeg)
 
