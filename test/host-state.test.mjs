@@ -700,3 +700,67 @@ test('Host persists settings and lineBook to disk across plugin reloads and help
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('system sleep/lock commands sync current state, filter stale auto ticks, and recover if helper exits', () => {
+  const spawnCalls = []
+  const desktop = new DesktopHelperController({
+    resolveElectron: () => 'C:/Users/test/.dsh/electron/electron.exe',
+    getOrigin: () => 'http://127.0.0.1:52077',
+    spawnImpl: () => {
+      const child = createFakeChild()
+      spawnCalls.push(child)
+      return child
+    },
+    logger: { warn() {} },
+  })
+  try {
+    desktop.setSnapshot({ displayMode: 'both', systemChangedAt: 12345 })
+    assert.equal(desktop.getSnapshot().systemChangedAt, 12345)
+    assert.equal(spawnCalls.length, 1)
+
+    const now = Date.now()
+    const initial = desktop.enqueueCommand({ kind: 'system', paused: false, changedAt: now - 500 })
+    assert.equal(initial.seq, 0)
+    assert.equal(desktop.systemState, null)
+    assert.equal(desktop.commands.length, 0)
+
+    assert.equal(desktop.enqueueCommand({ kind: 'system', paused: 'yes', changedAt: now }), null)
+    assert.equal(desktop.enqueueCommand({ kind: 'system', paused: true, changedAt: 0 }), null)
+    assert.equal(desktop.enqueueCommand({ kind: 'system', paused: true, changedAt: now + 60000 }), null)
+
+    const prior = desktop.enqueueCommand({ kind: 'action', action: 'wake' })
+    const preLine = desktop.enqueueCommand({ kind: 'action', action: 'nextLineAuto' })
+    const preVoice = desktop.enqueueCommand({ kind: 'action', action: 'voiceAuto' })
+    const lock = desktop.enqueueCommand({ kind: 'system', paused: true, changedAt: now - 100 })
+    assert.equal(desktop.systemState.paused, true)
+    assert.equal(desktop.enqueueCommand({ kind: 'system', paused: false, changedAt: now - 200 }), lock, 'older edge is ignored')
+    const unlock = desktop.enqueueCommand({ kind: 'system', paused: false, changedAt: now })
+    assert.equal(desktop.systemState.paused, false)
+    const postLine = desktop.enqueueCommand({ kind: 'action', action: 'nextLineAuto' })
+
+    const req = new EventEmitter()
+    req.headers = { 'last-event-id': String(prior.seq) }
+    const writes = []
+    const res = {
+      destroyed: false,
+      writableEnded: false,
+      writeHead() {},
+      write(chunk) { writes.push(String(chunk)); return true },
+      end() { this.writableEnded = true },
+    }
+    desktop.attachEventClient(req, res)
+    const joined = writes.join('')
+    assert.ok(joined.includes('"kind":"system"') && joined.includes('"paused":false'))
+    assert.equal(joined.includes('"seq":' + preLine.seq), false, 'pre-lock nextLineAuto is filtered on reconnect')
+    assert.equal(joined.includes('"seq":' + preVoice.seq), false, 'pre-lock voiceAuto is filtered on reconnect')
+    assert.ok(joined.includes('"seq":' + postLine.seq), 'post-unlock auto actions are delivered')
+
+    desktop.enqueueCommand({ kind: 'system', paused: true, changedAt: now + 10 })
+    assert.equal(desktop.systemState.paused, true)
+    spawnCalls[0].emit('exit', 1, null)
+    assert.equal(desktop.systemState.paused, false)
+    assert.ok(writes.join('').includes('"paused":false'))
+  } finally {
+    desktop.dispose()
+  }
+})

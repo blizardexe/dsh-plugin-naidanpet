@@ -258,7 +258,7 @@ test('idle sleep survives normal updates, while explicit unmute starts a fresh a
   const hooks = []
   const settings = { voice: true, volume: 30, hidden: false }
   const env = {
-    core, settings, phase: 'idle', Date: { now: () => now },
+    core, settings, power: { paused: false, changedAt: 0 }, powerRef: {}, phase: 'idle', Date: { now: () => now },
     setSleeping(value) { sleeping = value },
     setInterval(fn) { check = fn },
     useRef(initial) { return hooks[cursor++] ??= { current: initial } },
@@ -270,6 +270,7 @@ test('idle sleep survives normal updates, while explicit unmute starts a fresh a
       fn()
     },
   }
+  env.powerRef.current = env.power
   const render = () => {
     cursor = 0
     vm.runInNewContext('{ ' + client.slice(start, end) + ' }', env)

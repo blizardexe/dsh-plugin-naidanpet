@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-naiwapet",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "I'm Naidan, your desktop pet for DeepSeek Harness. I can be dragged anywhere or float on your desktop, react with realtime expressions and gaze tracking, switch between light and warm-night skins, chirp like a lark, speak custom lines, and roll around.",
   "type": "module",
   "license": "MIT",

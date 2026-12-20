@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld('naiwaPetDesktop', {
     if (typeof callback !== 'function') return
     ipcRenderer.on('naiwa-pet-desktop:settings', (_event, payload) => callback(payload))
   },
+  onSystemState: (callback) => {
+    if (typeof callback !== 'function') return
+    ipcRenderer.on('naiwa-pet-desktop:system', (_event, state) => callback(state))
+  },
   onExternalFullscreen: (callback) => {
     if (typeof callback !== 'function') return
     ipcRenderer.on('naiwa-pet-desktop:external-fullscreen', (_event, active) => callback(active === true))

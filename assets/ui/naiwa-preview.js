@@ -170,6 +170,9 @@
   var remoteInteractive = false
   var helperPointerDown = false
   var helperSuppressed = false
+  var systemPaused = false
+  var systemChangedAt = 0
+  var fullscreenActive = false
   var remoteIdleTimer = null
   var remoteVoiceTimer = null
   var remoteLineDueAt = null
@@ -2402,6 +2405,17 @@
     if (helperIdleOwnerNow && (!wasHelperIdleOwner || remoteAwaitTimers)) {
       // Hand-off from the DSH Client (or becoming eligible after idle/sleep):
       // use the Client's absolute deadlines so the remaining time is kept.
+      // A delayed pre-lock snapshot must never cause an immediate tick.
+      if (systemChangedAt) {
+        var snapSystemAt = Number(snap.systemChangedAt) || 0
+        if (snapSystemAt < systemChangedAt) {
+          snapshotLineDueAt = null
+          snapshotVoiceDueAt = null
+        } else {
+          if (snapshotLineDueAt !== null && snapshotLineDueAt < systemChangedAt + core.idleDelay(settings.lineDwellSeconds)) snapshotLineDueAt = null
+          if (snapshotVoiceDueAt !== null && snapshotVoiceDueAt < systemChangedAt + core.voiceDelay(settings.voiceDwellSeconds)) snapshotVoiceDueAt = null
+        }
+      }
       remoteLineDueAt = snapshotLineDueAt
       remoteVoiceDueAt = snapshotVoiceDueAt
       remoteAwaitTimers = false
@@ -2472,9 +2486,31 @@
         live2d.setPointer(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)))
       })
     }
+    if (typeof remoteBridge.onSystemState === 'function') {
+      remoteBridge.onSystemState(function (state) {
+        if (!state || typeof state !== 'object' || !Number.isFinite(state.changedAt) || state.changedAt < systemChangedAt) return
+        fullscreenActive = state.fullscreen === true
+        systemPaused = state.paused === true
+        helperSuppressed = systemPaused || fullscreenActive
+        if (state.changedAt > systemChangedAt) {
+          systemChangedAt = state.changedAt
+          clearRemoteLineTimer()
+          clearRemoteVoiceTimer()
+          pendingAutoAdvance = false
+          remoteAwaitTimers = !remoteInitialized
+          if (systemPaused) {
+            remoteInteractive = false
+            helperPointerDown = false
+          }
+          voice.stop()
+        }
+        if (remoteInitialized) renderAll()
+      })
+    }
     if (typeof remoteBridge.onExternalFullscreen === 'function') {
       remoteBridge.onExternalFullscreen(function (active) {
-        helperSuppressed = active === true
+        fullscreenActive = active === true
+        helperSuppressed = systemPaused || fullscreenActive
         if (remoteInitialized) renderAll()
       })
     }

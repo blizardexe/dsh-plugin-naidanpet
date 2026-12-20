@@ -63,6 +63,7 @@ const DEFAULT_SNAPSHOT = Object.freeze({
   line: '',
   lineDueAt: null,
   voiceDueAt: null,
+  systemChangedAt: 0,
   statusChips: [],
   idleLines: [],
   locale: 'zh',
@@ -342,6 +343,7 @@ export function normalizeDesktopSnapshot(value, previousSettings) {
     line: cleanText(source.line, 2000),
     lineDueAt: normalizeSnapshotDeadline(source.lineDueAt),
     voiceDueAt: normalizeSnapshotDeadline(source.voiceDueAt),
+    systemChangedAt: normalizeSnapshotDeadline(source.systemChangedAt) ?? 0,
     ui: {
       menuOpen: uiSource.menuOpen === true,
       panelOpen: uiSource.panelOpen === true,
@@ -420,6 +422,7 @@ export class DesktopHelperController {
     this.disposed = false
     this.commands = []
     this.nextCommandSeq = 1
+    this.systemState = null
     this.eventClients = new Set()
     this.loadPersistedState()
   }
@@ -517,7 +520,18 @@ export class DesktopHelperController {
   enqueueCommand(value) {
     if (this.disposed || !isObject(value)) return null
     const entry = { seq: this.nextCommandSeq, kind: value.kind }
-    if (entry.kind === 'settings') {
+    if (entry.kind === 'system') {
+      if (typeof value.paused !== 'boolean' || !Number.isSafeInteger(value.changedAt)
+        || value.changedAt <= 0 || value.changedAt > Date.now() + 5000) return null
+      // An older request can finish after unlock, or be retried on resume.
+      if (this.systemState && value.changedAt <= this.systemState.changedAt) return this.systemState
+      if (!this.systemState && value.paused === false) {
+        return { seq: 0, kind: 'system', paused: false, changedAt: value.changedAt }
+      }
+      entry.paused = value.paused
+      entry.changedAt = value.changedAt
+      this.systemState = entry
+    } else if (entry.kind === 'settings') {
       entry.settings = normalizeSnapshotSettings(value.settings, this.snapshot.settings)
       // Keep Host snapshot + disk state immediately up to date so reloading the
       // plugin right after a helper edit cannot lose the latest setting.
@@ -601,8 +615,15 @@ export class DesktopHelperController {
     res.write(': naiwa-pet desktop events\n\n')
     const rawLastId = Array.isArray(req.headers['last-event-id']) ? req.headers['last-event-id'][0] : req.headers['last-event-id']
     const lastId = Number(rawLastId)
+    // Reconnect with the current state, never with a backlog of power edges.
+    if (this.systemState) {
+      try { res.write('data: ' + JSON.stringify(this.systemState) + '\n\n') } catch (error) { /* close below */ }
+    }
     if (Number.isFinite(lastId) && lastId > 0) {
       for (const command of this.commands) {
+        if (command.kind === 'system') continue
+        if (command.kind === 'action' && command.seq < (this.systemState?.seq ?? 0)
+          && ['nextLineAuto', 'voiceAuto'].includes(command.action)) continue
         if (command.seq > lastId) {
           try { res.write('id: ' + command.seq + '\ndata: ' + JSON.stringify(command) + '\n\n') } catch (error) { /* close below */ }
         }
@@ -684,6 +705,13 @@ export class DesktopHelperController {
         if (this.child !== child) return
         this.child = null
         this.ready = false
+        if (!this.disposed && this.systemState?.paused) {
+          this.enqueueCommand({
+            kind: 'system',
+            paused: false,
+            changedAt: Math.max(Date.now(), this.systemState.changedAt + 1),
+          })
+        }
         if (!this.disposed && includesDesktopDisplay(this.snapshot.displayMode)) {
           this.error = signal ? `桌面显示进程被终止（${signal}）` : readBestError(this.stderr, code)
           this.logger?.warn?.('[naiwa-pet] desktop helper exited:', this.error)

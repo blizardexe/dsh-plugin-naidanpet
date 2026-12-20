@@ -40,25 +40,105 @@ let externalFullscreenActive = false
 let fullscreenProbe = null
 let fullscreenProbeBuffer = ''
 
-/**
- * Windows shows its lock / sleep wallpaper while the machine is suspended or
- * locked. Never keep always-on-top pet windows above it. On resume/unlock the
- * helper stays hidden (the renderer's cached visible state is still true, so
- * it does not ask to show again) until the user explicitly re-enables a
- * display position / toggles a layer; the in-DSH main menu is always present.
- */
-function hideWindowsForSystem() {
-  systemSleeping = true
-  activeRole = null
-  for (const win of wins.values()) {
-    if (!win || win.isDestroyed()) continue
-    try { win.hide() } catch (error) { /* closing */ }
-    try { win.setIgnoreMouseEvents(true, { forward: true }) } catch (error) { /* closing */ }
+// A resume can arrive while Windows still shows the sign-in screen.
+// Keep independent blockers and restore only the roles still requested.
+let suspended = false
+let screenLocked = false
+let systemChange = 0
+let lockPollTimer = null
+let lockPollStartedAt = 0
+
+function isSystemLocked() {
+  try { return powerMonitor.getSystemIdleState(1) === 'locked' } catch { return false }
+}
+
+function sendSystemState(win) {
+  if (!win || win.isDestroyed()) return
+  try {
+    win.webContents.send('naiwa-pet-desktop:system', {
+      paused: systemSleeping, changedAt: systemChange, fullscreen: externalFullscreenActive,
+    })
+  } catch (error) { /* window is closing */ }
+}
+
+// The DSH page owns timers in web mode even though all helper layers are
+// hidden. Notify it from the main process, independently of renderer timers.
+async function notifyClient(paused, changedAt, attempt = 0) {
+  const address = process.env.NAIWA_PET_SNAPSHOT_URL
+  if (!address || changedAt !== systemChange) return
+  try {
+    const response = await fetch(new URL('desktop-command', address), {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3500),
+      headers: { 'content-type': 'application/json', 'x-naiwa-pet-desktop': '1' },
+      body: JSON.stringify({ kind: 'system', paused, changedAt }),
+    })
+    await response.text()
+    if (response.ok || response.status < 500) return
+  } catch (error) { /* local service may be resuming too */ }
+  if (attempt < 4 && changedAt === systemChange) {
+    setTimeout(() => notifyClient(paused, changedAt, attempt + 1), 500 * (attempt + 1)).unref?.()
   }
 }
 
-function leaveSystemSleep() {
-  systemSleeping = false
+function syncLockFallbackPoll() {
+  if (screenLocked && !suspended) {
+    if (lockPollTimer) return
+    lockPollStartedAt = Date.now()
+    lockPollTimer = setInterval(() => {
+      if (!screenLocked || suspended) {
+        clearInterval(lockPollTimer)
+        lockPollTimer = null
+        return
+      }
+      if (Date.now() - lockPollStartedAt < 2000) return
+      let idleState = 'unknown'
+      try { idleState = powerMonitor.getSystemIdleState(1) } catch { idleState = 'unknown' }
+      if (idleState === 'active' || idleState === 'idle') {
+        screenLocked = false
+        updateSystemState()
+      }
+    }, 1500)
+    lockPollTimer.unref?.()
+    return
+  }
+  if (lockPollTimer) {
+    clearInterval(lockPollTimer)
+    lockPollTimer = null
+  }
+}
+
+function updateSystemState(forceNotify = false) {
+  const paused = suspended || screenLocked
+  syncLockFallbackPoll()
+  if (paused === systemSleeping) {
+    if (forceNotify) {
+      systemChange = Math.max(Date.now(), systemChange + 1)
+      void notifyClient(paused, systemChange)
+    }
+    return
+  }
+  systemSleeping = paused
+  systemChange = Math.max(Date.now(), systemChange + 1)
+  if (paused) {
+    activeRole = null
+    interactiveRoles.clear()
+  }
+  for (const win of wins.values()) sendSystemState(win)
+  applyExternalFullscreenVisibility()
+  void notifyClient(paused, systemChange)
+}
+
+function watchSystemState() {
+  powerMonitor.on('suspend', () => { suspended = true; updateSystemState() })
+  powerMonitor.on('lock-screen', () => { screenLocked = true; updateSystemState() })
+  powerMonitor.on('resume', () => {
+    suspended = false
+    if (isSystemLocked()) screenLocked = true
+    updateSystemState()
+  })
+  powerMonitor.on('unlock-screen', () => { screenLocked = false; updateSystemState() })
+  screenLocked = isSystemLocked()
+  updateSystemState(true)
 }
 
 /**
@@ -71,7 +151,7 @@ function leaveSystemSleep() {
  * settings/menu state intact.
  */
 function applyExternalFullscreenVisibility() {
-  if (externalFullscreenActive) {
+  if (systemSleeping || externalFullscreenActive) {
     for (const win of wins.values()) {
       if (!win || win.isDestroyed()) continue
       try { win.hide() } catch (error) { /* closing */ }
@@ -79,7 +159,6 @@ function applyExternalFullscreenVisibility() {
     }
     return
   }
-  if (systemSleeping) return
   for (const role of zOrder) {
     if (!desiredVisible.has(role)) continue
     const win = wins.get(role)
@@ -323,6 +402,7 @@ function createWindow(role) {
     },
   })
   wins.set(role, win)
+  win.webContents.on('did-finish-load', () => sendSystemState(win))
   win.setAlwaysOnTop(true, TOPMOST_LEVEL)
   win.on('show', () => scheduleWindowOrder())
   win.on('restore', () => scheduleWindowOrder())
@@ -530,13 +610,14 @@ app.whenReady().then(() => {
     screen.on(event, () => { desktopArea = null; lastPoint = null })
   }
   pollPointer()
-  powerMonitor.on('suspend', hideWindowsForSystem)
-  powerMonitor.on('lock-screen', hideWindowsForSystem)
-  powerMonitor.on('resume', leaveSystemSleep)
-  powerMonitor.on('unlock-screen', leaveSystemSleep)
+  watchSystemState()
   startFullscreenProbe()
   app.on('before-quit', () => {
     clearTimeout(pointerTimer)
+    if (lockPollTimer) {
+      clearInterval(lockPollTimer)
+      lockPollTimer = null
+    }
     if (fullscreenProbe) {
       try { fullscreenProbe.kill() } catch (error) { /* already gone */ }
       fullscreenProbe = null

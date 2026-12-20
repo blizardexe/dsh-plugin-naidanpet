@@ -719,6 +719,11 @@ window.__ModuleLoader__.load({
           // timers and the desktop helper timers. Null means "schedule a fresh
           // full interval on the next eligible tick" (new idle state, manual
           // reset, or the corresponding interval/voice setting changed).
+          // The same power edge invalidates both deadlines, even if React
+          // batches sleep and resume into one render.
+          const [power, setPower] = useState({ paused: false, changedAt: 0 })
+          const powerRef = useRef(power)
+          powerRef.current = power
           const lineDueAtRef = useRef(null)
           const voiceDueAtRef = useRef(null)
           const lastLineDwellRef = useRef(settings.lineDwellSeconds)
@@ -733,6 +738,7 @@ window.__ModuleLoader__.load({
           }, [])
 
           useEffect(() => {
+            if (power.paused) return undefined
             if (phase !== 'idle' || settings.hidden) {
               idleSinceRef.current = Date.now()
               setSleeping(false)
@@ -740,10 +746,10 @@ window.__ModuleLoader__.load({
             }
             idleSinceRef.current = Date.now()
             const timer = setInterval(() => {
-              if (Date.now() - idleSinceRef.current >= core.SLEEP_AFTER_MS) setSleeping(true)
+              if (powerRef.current === power && Date.now() - idleSinceRef.current >= core.SLEEP_AFTER_MS) setSleeping(true)
             }, 15000)
             return () => clearInterval(timer)
-          }, [phase, settings.hidden])
+          }, [phase, settings.hidden, power])
 
           // Explicitly unmuting a sleeping pet should resume its voice timer.
           // Observe the transition here for both the page and desktop controls.
@@ -807,7 +813,7 @@ window.__ModuleLoader__.load({
           useEffect(() => () => voicePlayer.stop(), [voicePlayer])
           // In inside-DSH-only (`web`) mode, switching to any non-DSH window
           // or hiding/minimizing DSH must silence automatic and state-cue audio.
-          const webOnlyVoiceSuppressed = !core.isDesktopDisplay(settings.displayMode) && (pageHidden || !windowFocused)
+          const webOnlyVoiceSuppressed = power.paused || (!core.isDesktopDisplay(settings.displayMode) && (pageHidden || !windowFocused))
           const webOnlyVoiceSuppressedRef = useRef(webOnlyVoiceSuppressed)
           webOnlyVoiceSuppressedRef.current = webOnlyVoiceSuppressed
           useEffect(() => {
@@ -956,6 +962,10 @@ window.__ModuleLoader__.load({
             // Menus, the skin panel, inline greeting editing and the statement
             // editor are non-blocking surfaces: opening one must not pause or
             // restart idle rotation. Only real visual/state gates apply.
+            if (power.paused || webOnlyVoiceSuppressed) {
+              lineDueAtRef.current = null
+              return undefined
+            }
             const dwellChanged = lastLineDwellRef.current !== settings.lineDwellSeconds
             lastLineDwellRef.current = settings.lineDwellSeconds
             if (dwellChanged) lineDueAtRef.current = null
@@ -982,6 +992,7 @@ window.__ModuleLoader__.load({
               const remaining = Math.max(0, lineDueAtRef.current - Date.now())
               timer = setTimeout(() => {
                 timer = null
+                if (powerRef.current !== power) return
                 lineDueAtRef.current = Date.now() + core.idleDelay(settings.lineDwellSeconds)
                 setLine((previousLine) => phase === 'idle'
                   ? nextIdleLine()
@@ -991,13 +1002,17 @@ window.__ModuleLoader__.load({
             }
             schedule()
             return () => { if (timer !== null) clearTimeout(timer) }
-          }, [phase, sleeping, settings.hidden, settings.lineDwellSeconds, nextIdleLine, nextPhaseLine, settings.displayMode, desktopStatus.running, lineTimerNonce])
+          }, [power, webOnlyVoiceSuppressed, phase, sleeping, settings.hidden, settings.lineDwellSeconds, nextIdleLine, nextPhaseLine, settings.displayMode, desktopStatus.running, lineTimerNonce])
 
           // Independent voice interval. It pauses in the same states as the
           // sentence timer (and never for menu/panel/dialog visibility);
           // clicking the model/voice hotspot bumps both nonces (resetTimers),
           // so both intervals restart from that click.
           useEffect(() => {
+            if (power.paused || webOnlyVoiceSuppressed) {
+              voiceDueAtRef.current = null
+              return undefined
+            }
             const dwellChanged = lastVoiceDwellRef.current !== settings.voiceDwellSeconds
             lastVoiceDwellRef.current = settings.voiceDwellSeconds
             if (dwellChanged) voiceDueAtRef.current = null
@@ -1019,6 +1034,7 @@ window.__ModuleLoader__.load({
               const remaining = Math.max(0, voiceDueAtRef.current - Date.now())
               timer = setTimeout(() => {
                 timer = null
+                if (powerRef.current !== power) return
                 voiceDueAtRef.current = Date.now() + core.voiceDelay(settings.voiceDwellSeconds)
                 if (!webOnlyVoiceSuppressedRef.current) voicePlayer.play(phase, true)
                 schedule()
@@ -1026,7 +1042,7 @@ window.__ModuleLoader__.load({
             }
             schedule()
             return () => { if (timer !== null) clearTimeout(timer) }
-          }, [phase, sleeping, settings.hidden, settings.voice, settings.voiceDwellSeconds, voicePlayer, settings.displayMode, desktopStatus.running, voiceTimerNonce])
+          }, [power, webOnlyVoiceSuppressed, phase, sleeping, settings.hidden, settings.voice, settings.voiceDwellSeconds, voicePlayer, settings.displayMode, desktopStatus.running, voiceTimerNonce])
 
           // Dock toggles.
           const toggleBubble = () => {
@@ -1557,6 +1573,16 @@ window.__ModuleLoader__.load({
 
           const applyDesktopCommand = useCallback((command) => {
             if (!command || typeof command !== 'object') return
+            if (command.kind === 'system') {
+              if (!Number.isSafeInteger(command.changedAt) || command.changedAt <= powerRef.current.changedAt) return
+              const next = { paused: command.paused === true, changedAt: command.changedAt }
+              powerRef.current = next
+              setPower(next)
+              voicePlayer.stop()
+              resetTimers()
+              if (!next.paused) wake()
+              return
+            }
             if (command.kind === 'settings' && command.settings && typeof command.settings === 'object') {
               updateSettings(command.settings)
               return
@@ -1578,6 +1604,7 @@ window.__ModuleLoader__.load({
               return
             }
             if (command.kind !== 'action') return
+            if (powerRef.current.paused || (Number.isFinite(command.receivedAt) && command.receivedAt < powerRef.current.changedAt)) return
             // Reconnecting SSE can replay an old gesture. Never make the
             // pet vocalize a backlog of clicks or overdue desktop ticks.
             if (['nextLine', 'momo', 'voiceAuto'].includes(command.action)
@@ -1595,7 +1622,7 @@ window.__ModuleLoader__.load({
             else if (command.action === 'momo') handleMomo(!command.voiceHandled)
             else if (command.action === 'preset' && typeof command.text === 'string') void sendPreset(command.text)
             else if (command.action === 'wake') wake()
-          }, [updateSettings, updateLineBook, showNextLine, advanceLineAutomatically, handleMomo, sendPreset, wake, settings.voice, settings.voiceDwellSeconds, helperOwnsIdle])
+          }, [resetTimers, voicePlayer, updateSettings, updateLineBook, showNextLine, advanceLineAutomatically, handleMomo, sendPreset, wake, settings.voice, settings.voiceDwellSeconds, helperOwnsIdle])
           const applyDesktopCommandRef = useRef(null)
           applyDesktopCommandRef.current = applyDesktopCommand
           useEffect(() => {
@@ -1770,6 +1797,8 @@ window.__ModuleLoader__.load({
           // A local token lets the model skip cues on session changes without sending session IDs.
           const voiceSession = useMemo(() => Math.random().toString(36).slice(2), [mainId])
           const desktopSnapshot = {
+            // Include the edge in the sync key even if visible state is unchanged.
+            systemChangedAt: power.changedAt,
             displayMode: settings.displayMode,
             pageHidden,
             hidden: settings.hidden,
