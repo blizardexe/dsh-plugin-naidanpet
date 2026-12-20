@@ -9,7 +9,7 @@
 需要 DeepSeek Harness `^0.3.0-rc.2`。
 
 ```sh
-dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naiwapet
+dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naidanpet
 ```
 
 也可以在 DeepSeek Harness 的插件面板中添加本仓库的本地目录。

@@ -5,13 +5,13 @@
   "type": "module",
   "license": "MIT",
   "author": "blizardexe",
-  "homepage": "https://github.com/blizardexe/dsh-plugin-naiwapet#readme",
+  "homepage": "https://github.com/blizardexe/dsh-plugin-naidanpet#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/blizardexe/dsh-plugin-naiwapet.git"
+    "url": "git+https://github.com/blizardexe/dsh-plugin-naidanpet.git"
   },
   "bugs": {
-    "url": "https://github.com/blizardexe/dsh-plugin-naiwapet/issues"
+    "url": "https://github.com/blizardexe/dsh-plugin-naidanpet/issues"
   },
   "keywords": [
     "deepseek-harness",

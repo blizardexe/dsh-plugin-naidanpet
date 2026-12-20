@@ -558,7 +558,7 @@ test('bundle manifest matches the published loader and display contract', () => 
   assert.equal(pkg.name, 'dsh-plugin-naiwapet')
   assert.equal('private' in pkg, false)
   assert.equal(pkg.license, 'MIT')
-  assert.equal(pkg.repository.url, 'git+https://github.com/blizardexe/dsh-plugin-naiwapet.git')
+  assert.equal(pkg.repository.url, 'git+https://github.com/blizardexe/dsh-plugin-naidanpet.git')
   assert.equal('publishConfig' in pkg, false)
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.client.platform, 'web')
