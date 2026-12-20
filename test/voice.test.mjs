@@ -246,3 +246,58 @@ test('web-only background suppression mutes state cues without replaying stale c
   player.sync(settings, 'waiting', false, 's1', true)
   assert.equal(log.length, 1)
 })
+
+test('idle sleep survives normal updates, while explicit unmute starts a fresh awake period', () => {
+  const client = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const start = client.indexOf('const idleSinceRef =')
+  const end = client.indexOf('const previousSleepingRef', start)
+  assert.ok(start >= 0 && end > start)
+  const { core } = setup()
+  assert.equal(core.SLEEP_AFTER_MS, 180000)
+  let now = 0, sleeping = false, check, cursor
+  const hooks = []
+  const settings = { voice: true, volume: 30, hidden: false }
+  const env = {
+    core, settings, phase: 'idle', Date: { now: () => now },
+    setSleeping(value) { sleeping = value },
+    setInterval(fn) { check = fn },
+    useRef(initial) { return hooks[cursor++] ??= { current: initial } },
+    useCallback(fn) { return fn },
+    useEffect(fn, deps) {
+      const i = cursor++
+      if (deps.every((dep, j) => hooks[i]?.[j] === dep)) return
+      hooks[i] = deps
+      fn()
+    },
+  }
+  const render = () => {
+    cursor = 0
+    vm.runInNewContext('{ ' + client.slice(start, end) + ' }', env)
+  }
+  render()
+  now = 179999
+  check()
+  assert.equal(sleeping, false)
+  now++
+  check()
+  assert.equal(sleeping, true)
+  settings.volume = 40
+  render()
+  assert.equal(sleeping, true)
+  settings.voice = false
+  render()
+  assert.equal(sleeping, true)
+  settings.voice = true
+  render()
+  check()
+  assert.equal(sleeping, false)
+  now += core.SLEEP_AFTER_MS
+  check()
+  assert.equal(sleeping, true)
+  settings.volume = 0
+  render()
+  settings.volume = 25
+  render()
+  check()
+  assert.equal(sleeping, false)
+})

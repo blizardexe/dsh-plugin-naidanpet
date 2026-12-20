@@ -569,10 +569,21 @@
     renderAll()
   }
 
+  function setVoiceVolume(value) {
+    var wasMuted = settings.volume === 0
+    settings.volume = core.normalizeVolume(value)
+    voice.setVolume(settings.volume)
+    if (!REMOTE && wasMuted && settings.volume > 0 && settings.voice) wake()
+    persist()
+  }
+
   function toggleVoice() {
     settings.voice = !settings.voice
     if (!settings.voice) voice.stop()
-    else resetLocalVoiceTimer()
+    else if (!REMOTE) {
+      if (settings.volume > 0) wake()
+      resetLocalVoiceTimer()
+    }
     persist()
     log(settings.voice ? '打开语音' : '关闭语音')
     renderAll()
@@ -753,9 +764,7 @@
     controls.appendChild(section('播放与显示'))
     controls.appendChild(makeVoiceSwitch())
     controls.appendChild(makeRangeControl('语音音量', settings.volume, 0, 100, 5, function (value) {
-      settings.volume = core.normalizeVolume(value)
-      voice.setVolume(settings.volume)
-      persist()
+      setVoiceVolume(value)
       if (debug.volume) debug.volume.value = String(settings.volume)
       if (debug.volumeValue) debug.volumeValue.textContent = settings.volume + '%'
     }))
@@ -2543,12 +2552,7 @@
     }
     if (debug.voice) {
       debug.voice.addEventListener('change', function () {
-        settings.voice = debug.voice.checked
-        if (!settings.voice) voice.stop()
-        else resetLocalVoiceTimer()
-        persist()
-        log(settings.voice ? '打开语音' : '关闭语音')
-        renderAll()
+        if (debug.voice.checked !== settings.voice) toggleVoice()
       })
     }
     if (debug.rolling) {
@@ -2601,9 +2605,7 @@
     if (debug.resetSettings) debug.resetSettings.addEventListener('click', function () { resetSettings() })
     if (debug.volume) {
       debug.volume.addEventListener('input', function () {
-        settings.volume = core.normalizeVolume(debug.volume.value)
-        voice.setVolume(settings.volume)
-        persist()
+        setVoiceVolume(debug.volume.value)
         if (menuOpen) renderAll()
         else syncControls()
       })

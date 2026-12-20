@@ -745,6 +745,15 @@ window.__ModuleLoader__.load({
             return () => clearInterval(timer)
           }, [phase, settings.hidden])
 
+          // Explicitly unmuting a sleeping pet should resume its voice timer.
+          // Observe the transition here for both the page and desktop controls.
+          const audible = settings.voice && settings.volume > 0
+          const wasAudible = useRef(audible)
+          useEffect(() => {
+            if (audible && !wasAudible.current && !settings.hidden) wake()
+            wasAudible.current = audible
+          }, [audible, settings.hidden, wake])
+
           const previousSleepingRef = useRef(sleeping)
           useEffect(() => {
             if (previousSleepingRef.current === sleeping) return
@@ -1573,6 +1582,8 @@ window.__ModuleLoader__.load({
             // pet vocalize a backlog of clicks or overdue desktop ticks.
             if (['nextLine', 'momo', 'voiceAuto'].includes(command.action)
               && Number.isFinite(command.receivedAt) && Date.now() - command.receivedAt > 2000) return
+            // A delayed tick from just before sleep must not overwrite the sleep line or deadline.
+            if (sleepingRef.current && (command.action === 'nextLineAuto' || command.action === 'voiceAuto')) return
             if (command.action === 'nextLine') showNextLine(!command.voiceHandled)
             else if (command.action === 'nextLineAuto') advanceLineAutomatically()
             else if (command.action === 'voiceAuto') {
