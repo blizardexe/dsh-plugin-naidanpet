@@ -802,15 +802,14 @@ window.__ModuleLoader__.load({
           const webOnlyVoiceSuppressedRef = useRef(webOnlyVoiceSuppressed)
           webOnlyVoiceSuppressedRef.current = webOnlyVoiceSuppressed
           useEffect(() => {
-            if (webOnlyVoiceSuppressed) voicePlayer.stop()
-          }, [webOnlyVoiceSuppressed, voicePlayer])
-          // One sound source for web and desktop. Helpers relay gestures and
-          // timer ticks, even when the menu is hosted in a separate window.
+            if (webOnlyVoiceSuppressed || helperOwnsIdle) voicePlayer.stop()
+          }, [webOnlyVoiceSuppressed, helperOwnsIdle, voicePlayer])
+          // Keep phase history current while the model window owns audio.
           useEffect(() => {
             const oldResult = (phase === 'success' || phase === 'error') && projection
               && Date.now() - Number(projection.updatedAt || 0) >= core.SUCCESS_HOLD_MS
-            voicePlayer.sync(settings, phase, sleeping, mainId, !oldResult && !webOnlyVoiceSuppressed)
-          }, [voicePlayer, settings.voice, settings.volume, settings.hidden, phase, sleeping, mainId, webOnlyVoiceSuppressed])
+            voicePlayer.sync(settings, phase, sleeping, mainId, !helperOwnsIdle && !oldResult && !webOnlyVoiceSuppressed)
+          }, [voicePlayer, settings.voice, settings.volume, settings.hidden, phase, sleeping, mainId, webOnlyVoiceSuppressed, helperOwnsIdle])
 
           // When the user turned the bubble off, direct feedback from a menu
           // action (send result, disabled voice, fallback notice, head pat)
@@ -841,13 +840,13 @@ window.__ModuleLoader__.load({
             setLineTimerNonce((nonce) => nonce + 1)
             setVoiceTimerNonce((nonce) => nonce + 1)
           }, [])
-          const showNextLine = useCallback(() => {
+          const showNextLine = useCallback((playVoice = true) => {
             wake()
             resetTimers()
             setLine((previousLine) => phase === 'idle'
               ? nextIdleLine()
               : nextPhaseLine(phase, projection, previousLine))
-            if (settings.voice) voicePlayer.play('tap')
+            if (settings.voice && playVoice) voicePlayer.play('tap')
             // The enlarged Live2D canvas is pointer-transparent, so OML2D's
             // own canvas hit events no longer fire. Keep the familiar little
             // reaction by playing the Tap group from the click path directly.
@@ -1059,13 +1058,13 @@ window.__ModuleLoader__.load({
             if (phase === 'idle') setLine(() => nextIdleLine())
           }, [settings.voice, phase, pulseBubble, resetTimers, t, voicePlayer, wake, nextIdleLine])
 
-          const handleMomo = useCallback(() => {
+          const handleMomo = useCallback((playVoice = true) => {
             wake()
             setMenuOpen(false)
             setLine(() => nextIdleLine())
             resetTimers()
             pulseBubble()
-            if (settings.voice) voicePlayer.play('pat')
+            if (settings.voice && playVoice) voicePlayer.play('pat')
             const controller = live2dControllerRef.current
             if (live2dStatus === 'ready' && controller) controller.playGroup('Tap')
           }, [live2dStatus, pulseBubble, resetTimers, settings.voice, voicePlayer, wake, nextIdleLine])
@@ -1574,19 +1573,18 @@ window.__ModuleLoader__.load({
             // pet vocalize a backlog of clicks or overdue desktop ticks.
             if (['nextLine', 'momo', 'voiceAuto'].includes(command.action)
               && Number.isFinite(command.receivedAt) && Date.now() - command.receivedAt > 2000) return
-            if (command.action === 'nextLine') showNextLine()
+            if (command.action === 'nextLine') showNextLine(!command.voiceHandled)
             else if (command.action === 'nextLineAuto') advanceLineAutomatically()
             else if (command.action === 'voiceAuto') {
-              if (helperOwnsIdle && !webOnlyVoiceSuppressedRef.current && settings.voice && !settings.hidden && !sleepingRef.current && core.phaseAllowsAutoRotation(phase)) {
-                // Mirror the helper-owned deadline for a later both→web hand-off.
-                voiceDueAtRef.current = Date.now() + core.voiceDelay(settings.voiceDwellSeconds)
-                voicePlayer.play(phase, true)
+              // The desktop model has already played this tick.
+              if (helperOwnsIdle && settings.voice) {
+                voiceDueAtRef.current = (command.receivedAt || Date.now()) + core.voiceDelay(settings.voiceDwellSeconds)
               }
             }
-            else if (command.action === 'momo') handleMomo()
+            else if (command.action === 'momo') handleMomo(!command.voiceHandled)
             else if (command.action === 'preset' && typeof command.text === 'string') void sendPreset(command.text)
             else if (command.action === 'wake') wake()
-          }, [updateSettings, updateLineBook, showNextLine, advanceLineAutomatically, handleMomo, sendPreset, wake, settings.voice, settings.hidden, settings.voiceDwellSeconds, voicePlayer, helperOwnsIdle, phase])
+          }, [updateSettings, updateLineBook, showNextLine, advanceLineAutomatically, handleMomo, sendPreset, wake, settings.voice, settings.voiceDwellSeconds, helperOwnsIdle])
           const applyDesktopCommandRef = useRef(null)
           applyDesktopCommandRef.current = applyDesktopCommand
           useEffect(() => {
@@ -1758,6 +1756,8 @@ window.__ModuleLoader__.load({
           }
           if (measuredWindowRect) lastWindowRectRef.current = measuredWindowRect
 
+          // A local token lets the model skip cues on session changes without sending session IDs.
+          const voiceSession = useMemo(() => Math.random().toString(36).slice(2), [mainId])
           const desktopSnapshot = {
             displayMode: settings.displayMode,
             pageHidden,
@@ -1770,6 +1770,8 @@ window.__ModuleLoader__.load({
             balloon: settings.balloon || bubblePulse,
             showStatus: settings.showStatus,
             phase,
+            voiceSession,
+            voiceResultAt: phase === 'success' || phase === 'error' ? projection?.updatedAt : undefined,
             sleeping: sleepingNow,
             line,
             ui: { menuOpen, panelOpen, bubblePulse },

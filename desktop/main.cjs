@@ -318,6 +318,8 @@ function createWindow(role) {
       // model/animation; its 350ms snapshot poll makes in-DSH menu opens
       // instant). The five other hidden windows stay throttled.
       backgroundThrottling: role !== 'menu',
+      // The model clock can fire before the first pointer interaction.
+      ...(role === 'model' ? { autoplayPolicy: 'no-user-gesture-required' } : {}),
     },
   })
   wins.set(role, win)

@@ -154,8 +154,6 @@
   var lineEditorHandle = null
   var overlayDrag = null
   var dockDrag = null
-  // Helper windows relay events to the Client. Only standalone preview
-  // outputs sound here, so a single gesture cannot play in two windows.
   var voice = core.createVoicePlayer(ASSET_BASE, settings.volume)
   window.addEventListener('pagehide', voice.stop)
   var remoteSnapshot = null
@@ -217,6 +215,14 @@
   function remoteAction(action, extra) {
     if (!REMOTE) return
     var command = { kind: 'action', action: action }
+    // Gestures originate in one window (model or menu). The Client still
+    // changes the line and animation, even if it receives the event late.
+    if ((action === 'nextLine' || action === 'momo') && core.isDesktopDisplay(settings.displayMode)) {
+      command.voiceHandled = true
+      if (!helperSuppressed && settings.voice && !settings.hidden) {
+        voice.play(action === 'momo' ? 'pat' : 'tap')
+      }
+    }
     if (extra) Object.keys(extra).forEach(function (key) { command[key] = extra[key] })
     sendRemoteCommand(command)
   }
@@ -1235,6 +1241,8 @@
             remoteVoiceTimer = null
             if (helperIdleAllowed() && settings.voice) {
               remoteVoiceDueAt = Date.now() + core.voiceDelay(settings.voiceDwellSeconds)
+              // Play here even when DSH is minimized. The event only mirrors timing.
+              voice.play(previewState, true)
               remoteAction('voiceAuto')
               armIdleTimers()
             } else {
@@ -1277,8 +1285,18 @@
   }
 
   function renderAll() {
-    if (REMOTE) applyRemoteDialogIntent()
-    else voice.sync(settings, previewState, sleeping, undefined, !isLocalVoiceSuppressed())
+    if (REMOTE) {
+      applyRemoteDialogIntent()
+      // Only the model announces transitions. Track muted states too,
+      // so restoring a window cannot replay a completed task.
+      var active = core.isDesktopDisplay(settings.displayMode) && !helperSuppressed
+      if (remoteLayer === 'model' && remoteSnapshot) {
+        var oldResult = (previewState === 'success' || previewState === 'error')
+          && Date.now() - Number(remoteSnapshot.voiceResultAt || 0) >= core.SUCCESS_HOLD_MS
+        voice.sync(settings, previewState, sleeping, remoteSnapshot.voiceSession, active && !oldResult)
+      } else voice.setVolume(settings.volume)
+      if (!active || !settings.voice || settings.hidden) voice.stop()
+    } else voice.sync(settings, previewState, sleeping, undefined, !isLocalVoiceSuppressed())
     updateThemeAttributes()
     applyPosition()
     applyDockOffset()
@@ -2366,7 +2384,6 @@
     }
     previewState = nextPreviewState
     sleeping = Boolean(snap.sleeping)
-    voice.setVolume(settings.volume)
     var helperIdleOwnerNow = remoteLayer === 'model' && helperIdleAllowed()
     var snapshotLineDueAt = Number(snap.lineDueAt)
     var snapshotVoiceDueAt = Number(snap.voiceDueAt)

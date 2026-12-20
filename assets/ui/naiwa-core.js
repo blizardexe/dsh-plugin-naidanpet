@@ -1113,8 +1113,7 @@
       return start(id, true)
     }
 
-    // One player in the Client handles both DSH display modes. Standalone
-    // preview has its own player. Renderer snapshots never replay a cue.
+    // Each renderer tracks state. Only the active audio owner announces changes.
     function sync(settings, phase, sleeping, session, announce) {
       var before = state
       state = {

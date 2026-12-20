@@ -111,7 +111,7 @@ mouthForm 和 sin² bounce）→ 以约 11/s（sleep 3.5/s）指数缓动逼向�
 ## 设置、语音、QA 与边界
 
 - 设置键/字段保留；旧 shell 2/3 回退合法实时皮肤。`createVoicePlayer` 管理一条本地 WAV 播放通道。开关、音量和语音间隔保留原有存储字段。
-- DSH 由 Client 播放。桌面模型窗口负责双显示模式的计时，经 Host 转发 `voiceAuto`。试听叫声与 `voicePreview` 桌面命令已取消（无试听按钮/循环 API）；其余窗口不重复出声。独立预览使用相同的播放器。
+- 仅内部显示或桌面助手不可用时，由 Client 播放。内外均显示时，桌面模型窗口播放定时语音和状态提示音，`voiceAuto` 只同步计时。点击和摸头的语音由接收操作的桌面窗口播放，Client 收到 `voiceHandled` 后只更新界面和计时。独立预览使用相同的播放器。
 - 180 ms 内的重复请求合并为一次。自动播放不打断互动，隐藏、静音、卸载会终止当前加载。音频资源失败仅回退一次，浏览器拒绝自动播放时等待下一次操作。
 - QA：`tools/qa-jsdom.cjs` 加载真实 preview/core（Canvas2D 与 Image stub）验证皮肤与 pointer
   参数；`tools/qa-render.cjs` 用 @napi-rs/canvas 绘 7 状态与两皮肤；

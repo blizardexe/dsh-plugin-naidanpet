@@ -116,7 +116,7 @@ test('client factory registers the overlay and renders a complete pet tree', () 
     assert.match(clientSource, /helperOwnsDesktop/, 'both/desktopOnly hide the page layer once the helper owns the surface')
     assert.match(clientSource, /settings:\s*core\.normalizeSettings\(settings\)/, 'desktop snapshot carries every normalized settings field (including voiceDwellSeconds/menuGreeting)')
     assert.doesNotMatch(clientSource, /phase !== 'idle' \|\| sleeping \|\| menuOpen \|\| panelOpen/, 'opening menus or panels must not pause/restart the timer effects')
-    assert.doesNotMatch(clientSource, /const showNextLine = useCallback\(\(\) => \{[\s\S]{0,240}setMenuOpen\(false\)/, 'a model click keeps the menu open while timers continue')
+    assert.doesNotMatch(clientSource, /const showNextLine = useCallback\(\(playVoice = true\) => \{[\s\S]{0,240}setMenuOpen\(false\)/, 'a model click keeps the menu open while timers continue')
     assert.match(clientSource, /previousDisplayModeRef = useRef\(settings\.displayMode\)/, 'display-mode transitions are observed')
     assert.match(clientSource, /if \(previous !== 'web' && settings\.displayMode === 'web'\) \{\s*setMenuOpen\(false\)\s*setPanelOpen\(false\)/, 'returning to inside-DSH-only closes shared floating menu/panel state')
 

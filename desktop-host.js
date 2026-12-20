@@ -336,6 +336,8 @@ export function normalizeDesktopSnapshot(value, previousSettings) {
     balloon,
     showStatus,
     phase: PHASES.has(source.phase) ? source.phase : 'idle',
+    voiceSession: cleanText(source.voiceSession, 80),
+    voiceResultAt: normalizeSnapshotDeadline(source.voiceResultAt),
     sleeping: source.sleeping === true,
     line: cleanText(source.line, 2000),
     lineDueAt: normalizeSnapshotDeadline(source.lineDueAt),
@@ -545,6 +547,9 @@ export class DesktopHelperController {
     } else if (entry.kind === 'action') {
     if (!['nextLine', 'nextLineAuto', 'voiceAuto', 'momo', 'preset', 'wake', 'helperReady'].includes(value.action)) return null
       entry.action = value.action
+      if ((entry.action === 'nextLine' || entry.action === 'momo') && value.voiceHandled === true) {
+        entry.voiceHandled = true
+      }
       if (entry.action === 'helperReady') this.ready = true
       if (entry.action === 'preset') {
         const text = cleanText(value.text, 500).trim()
