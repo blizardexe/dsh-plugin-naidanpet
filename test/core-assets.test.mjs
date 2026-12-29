@@ -566,7 +566,7 @@ test('bundle manifest matches the published loader and display contract', () => 
   for (const entry of ['assets/art', 'assets/icon-180.png', 'assets/ui', 'assets/chirps/lark', 'docs', 'screenshots.json', 'scripts', 'preview.html', 'desktop.html', 'desktop', 'desktop-host.js', 'icon.svg', 'README.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE']) {
     assert.ok(pkg.files.includes(entry), `files entry ${entry}`)
   }
-  assert.match(pkg.engines.dsh, /^\^0\.3\.0-rc\.2$/)
+  assert.match(pkg.engines.dsh, /^\^0\.3\.0-rc\.2 \|\| \^0\.4\.0-rc\.1$/)
   const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   assert.match(client, /id: 'dsh-plugin-naiwapet'/)
   assert.match(client, /ctx\.slots\.inject\('shell\.overlay'/)

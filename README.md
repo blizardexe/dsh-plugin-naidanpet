@@ -8,7 +8,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `^0.3.0-rc.2`。
+需要 DeepSeek Harness `^0.3.0-rc.2` 或 `^0.4.0-rc.1`。
 
 ```sh
 dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naidanpet
