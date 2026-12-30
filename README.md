@@ -17,6 +17,10 @@ dsh plugin --profile desktop add github:blizardexe/dsh-plugin-naidanpet
 也可以在 DeepSeek Harness 的插件面板中添加本仓库的本地目录。
 安装后可在设置的「奶蛋桌宠」面板切换「仅 DSH 内部显示」和「DSH 内外均显示」。
 
+## 路由与认证
+
+奶蛋的 `/naiwa-pet/...` 资源、桌面同步、命令与事件路由全部要求 DSH 登录认证（`auth: 'required'`），不提供匿名 HTTP 路由。独立桌面助手使用每次插件加载随机生成的高熵凭据，由 DSH Connection 的认证提供方校验；该凭据仅能访问 `/naiwa-pet/...`，并仍受 DSH 的 Host/Origin 来源检查约束。
+
 ## 奶蛋功能
 
 - **实时互动与眼神跟随**：奶蛋会根据你的会话状态展现不同表情，并用眼神跟随你的鼠标移动；点击奶蛋或摸摸头时，奶蛋会给出俏皮回应。

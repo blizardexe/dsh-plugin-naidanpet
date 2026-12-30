@@ -14,7 +14,7 @@
  *
  * Launched by desktop-host.js with the Electron runtime at $DSH_HOME/electron.
  */
-const { app, BrowserWindow, ipcMain, screen, powerMonitor } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, powerMonitor, session } = require('electron')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 
@@ -22,6 +22,26 @@ if (process.env.NAIWA_PET_USER_DATA) {
   app.setPath('userData', process.env.NAIWA_PET_USER_DATA)
 }
 app.setName('NaiwaPetDesktop')
+
+const HELPER_TOKEN_HEADER = 'x-naiwa-pet-helper'
+const HELPER_TOKEN = process.env.NAIWA_PET_HELPER_TOKEN || ''
+const HELPER_PAGE_PREFIX = (() => {
+  try { return new URL(process.env.NAIWA_PET_DESKTOP_URL).origin + '/naiwa-pet/' } catch { return '' }
+})()
+
+function helperAuthHeaders() {
+  return HELPER_TOKEN ? { [HELPER_TOKEN_HEADER]: HELPER_TOKEN } : {}
+}
+
+// This helper has its own Electron cookie jar and cannot see the DSH browser
+// session. Attach its plugin-scoped capability only to this pet's HTTP URLs;
+// main-process fetches add the same header explicitly below.
+function withHelperAuthHeader(headers, requestUrl) {
+  if (!HELPER_TOKEN || !HELPER_PAGE_PREFIX || typeof requestUrl !== 'string' || !requestUrl.startsWith(HELPER_PAGE_PREFIX)) {
+    return headers
+  }
+  return { ...headers, [HELPER_TOKEN_HEADER]: HELPER_TOKEN }
+}
 
 const FALLBACK_WIDTH = 600
 const FALLBACK_HEIGHT = 660
@@ -69,7 +89,7 @@ async function notifyClient(paused, changedAt, attempt = 0) {
   try {
     const response = await fetch(new URL('desktop-command', address), {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3500),
-      headers: { 'content-type': 'application/json', 'x-naiwa-pet-desktop': '1' },
+      headers: { 'content-type': 'application/json', 'x-naiwa-pet-desktop': '1', ...helperAuthHeaders() },
       body: JSON.stringify({ kind: 'system', paused, changedAt }),
     })
     await response.text()
@@ -605,6 +625,11 @@ ipcMain.on('naiwa-pet-desktop:move-by', (event, dx, dy) => {
 })
 
 app.whenReady().then(() => {
+  if (HELPER_TOKEN && HELPER_PAGE_PREFIX) {
+    session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+      callback({ requestHeaders: withHelperAuthHeader(details.requestHeaders, details.url) })
+    })
+  }
   for (const role of LAYER_ROLES) createWindow(role)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
     screen.on(event, () => { desktopArea = null; lastPoint = null })

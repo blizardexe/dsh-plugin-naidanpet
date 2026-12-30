@@ -13,6 +13,11 @@
 独立 `preview.html` 共用的经典脚本。`package.json` 的 `dsh.bundle.patch` →
 `cordis.patch.yml`（entry `naiwa-pet`）。
 
+自 v1.0.4 起，`/naiwa-pet/...` 与桌面同步、命令、事件路由均声明
+`auth: 'required'`。独立 Electron 助手使用每次插件加载随机生成的 helper 凭据，
+经 `connection.authentication` 的认证提供方校验，且只对 `/naiwa-pet/...` 生效，
+并仍经过 Connection 的 Host/Origin 来源检查；不再注册 `auth: 'anonymous'` 路由。
+
 ## 最终结构基准：四份 naidan 规格（schema 1.0.0 系列）
 
 - `naidan_rig_spec.json`：560×554 参考坐标、模块几何与位移/视差/root/眼/嘴公式；sha

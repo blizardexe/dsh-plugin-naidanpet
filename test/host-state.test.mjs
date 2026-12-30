@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { apply, applyPetEvent, handlePetRequest, petProjectionDefinition } from '../index.js'
+import { apply, applyPetEvent, handlePetRequest, isHelperAuthenticated, petProjectionDefinition } from '../index.js'
 import { DesktopHelperController, normalizeDesktopSnapshot } from '../desktop-host.js'
 
 let seq = 0
@@ -213,20 +213,43 @@ test('local asset route serves the preview and packaged artwork only', async () 
   assert.equal(post.status, 405)
 })
 
-test('Host apply registers the projection and attaches the Web route optionally', async () => {
+test('Host apply registers the projection and authenticated Web routes', async () => {
   const routes = []
   let projection = null
+  let provider = null
+  let peerOptions = null
+  let cleanup = null
+  const helperPeer = { id: 'test-helper-peer', dispose: async () => {} }
   const ctx = {
     inject(names, callback) {
-      assert.deepEqual(names, ['webServer'])
+      assert.deepEqual(names, ['webServer', 'connection'])
       callback({
         effect(fn) {
-          return fn()
+          cleanup = fn()
+          return cleanup
         },
         webServer: {
           register(nextRoute) {
             routes.push(nextRoute)
             return () => {}
+          },
+        },
+        get(name) {
+          if (name === 'connection:authentication' || name === 'connection.authentication') {
+            return this.connection.authentication
+          }
+          return undefined
+        },
+        connection: {
+          createPeer(options) {
+            peerOptions = options
+            return helperPeer
+          },
+          authentication: {
+            register(nextProvider) {
+              provider = nextProvider
+              return async () => {}
+            },
           },
         },
       })
@@ -244,15 +267,33 @@ test('Host apply registers the projection and attaches the Web route optionally'
   const syncRoute = routes.find((item) => item.path === '/naiwa-pet/desktop-sync')
   assert.ok(route)
   assert.ok(syncRoute)
+  assert.equal(routes.length, 4)
+  for (const item of routes) assert.equal(item.auth, 'required')
   assert.equal(route.kind, 'prefix')
   assert.equal(route.path, '/naiwa-pet')
-  assert.equal(route.auth, 'anonymous')
   assert.equal(typeof route.resource, 'function')
   assert.equal(syncRoute.kind, 'exact')
-  assert.equal(syncRoute.auth, 'anonymous')
   assert.equal(typeof syncRoute.handler, 'function')
+  assert.deepEqual(peerOptions, { principal: { kind: 'owner' }, interactions: 'none' })
+  assert.equal(typeof provider?.authenticate, 'function')
+  assert.equal(provider.authenticate({ url: '/naiwa-pet/desktop-snapshot', headers: {} }), undefined)
+  assert.equal(typeof cleanup, 'function')
   const preview = await route.resource(new Request('http://local/naiwa-pet/preview.html'))
   assert.equal(preview.status, 200)
+})
+
+test('helper capability is accepted only on the pet routes and with the matching token', () => {
+  const token = 'unit-test-helper-token-0123456789abcdef0123456789'
+  const header = { 'x-naiwa-pet-helper': token }
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet/desktop-snapshot', headers: new Headers(header) }, token), true)
+  assert.equal(isHelperAuthenticated({ url: 'http://127.0.0.1:52077/naiwa-pet/assets/art/static-idle.png', headers: header }, token), true)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet', headers: header }, token), true)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet-other/desktop-snapshot', headers: header }, token), false)
+  assert.equal(isHelperAuthenticated({ url: '/api/remote', headers: header }, token), false)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet/desktop-snapshot', headers: {} }, token), false)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet/desktop-snapshot', headers: { 'x-naiwa-pet-helper': token + 'x' } }, token), false)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet/desktop-snapshot', headers: { 'x-naiwa-pet-helper': [token, token] } }, token), false)
+  assert.equal(isHelperAuthenticated({ url: '/naiwa-pet/desktop-snapshot', headers: header }, ''), false)
 })
 
 test('desktop snapshot normalization drops unknown fields and clamps values', () => {
@@ -445,6 +486,9 @@ test('desktop sync starts one persistent helper and keeps it alive across displa
     assert.equal(spawnCalls[0].options.cwd, process.env.DSH_HOME || spawnCalls[0].options.cwd)
     assert.equal(spawnCalls[0].options.env.NAIWA_PET_DESKTOP_URL, 'http://127.0.0.1:52077/naiwa-pet/preview.html?desktop=1')
     assert.equal(spawnCalls[0].options.env.NAIWA_PET_SNAPSHOT_URL, 'http://127.0.0.1:52077/naiwa-pet/desktop-snapshot')
+    assert.equal(spawnCalls[0].options.env.NAIWA_PET_HELPER_TOKEN, desktop.helperToken)
+    assert.ok(desktop.helperToken.length >= 43, 'helper capability is a high-entropy random token')
+    assert.equal(JSON.stringify(desktop.getSnapshot()).includes(desktop.helperToken), false, 'snapshots never expose the helper token')
     assert.equal('ELECTRON_RUN_AS_NODE' in spawnCalls[0].options.env, false)
 
     response = await sync({ displayMode: 'both', pageHidden: true, shellId: 4, line: '第二句' })

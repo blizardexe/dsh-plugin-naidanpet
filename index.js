@@ -14,7 +14,15 @@
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createDesktopController, defaultStateFilePath, jsonResponse, normalizeDesktopSnapshot, MAX_SYNC_BYTES } from './desktop-host.js'
+import {
+  createDesktopController,
+  defaultStateFilePath,
+  HELPER_TOKEN_HEADER,
+  jsonResponse,
+  matchesHelperToken,
+  normalizeDesktopSnapshot,
+  MAX_SYNC_BYTES,
+} from './desktop-host.js'
 
 const PACKAGE_ROOT = fileURLToPath(new URL('.', import.meta.url))
 const ASSET_ROOT = resolve(PACKAGE_ROOT, 'assets')
@@ -512,14 +520,42 @@ function serveDesktopEvents(req, res, desktop) {
   desktop.attachEventClient(req, res)
 }
 
+function helperHeader(headers) {
+  if (!headers) return undefined
+  if (typeof headers.get === 'function') return headers.get(HELPER_TOKEN_HEADER) ?? undefined
+  const value = headers[HELPER_TOKEN_HEADER]
+  return Array.isArray(value) ? (value.length === 1 ? value[0] : undefined) : value
+}
+
 /**
- * Register the projection and the anonymous local-asset route.
+ * Authenticate the separate Electron desktop helper without opening an
+ * anonymous DSH route. The helper receives a random, per-load capability and
+ * may present it only to this plugin's HTTP routes; the normal DSH Host/Origin
+ * source checks still run before this provider is consulted.
+ */
+export function isHelperAuthenticated(request, helperToken) {
+  if (!request || !helperToken) return false
+  let pathname
+  try {
+    pathname = new URL(String(request.url ?? '/'), 'http://dsh.invalid').pathname
+  } catch (error) {
+    return false
+  }
+  if (pathname !== ROUTE_PREFIX && !pathname.startsWith(`${ROUTE_PREFIX}/`)) return false
+  return matchesHelperToken(helperHeader(request.headers), helperToken)
+}
+
+/**
+ * Register the projection and the authenticated local-asset routes.
  * @param {import('@deepseek-ai/cordis').Context} ctx Host plugin context
  */
 export async function apply(ctx) {
   // Non-Web profiles (headless/CLI) still load the session projection but
   // simply have no static route to serve.
-  ctx.inject(['webServer'], (webCtx) => {
+  // Resolve the associated authentication registry with ctx.get: its Cordis
+  // key changed from `connection.authentication` to `connection:authentication`
+  // in DSH 0.4, so static injection of either spelling would exclude the other.
+  ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(() => {
       const desktop = createDesktopController({
         packageRoot: PACKAGE_ROOT,
@@ -528,36 +564,61 @@ export async function apply(ctx) {
           typeof webCtx.webServer.getOrigin === 'function' ? webCtx.webServer.getOrigin() : ''
         ),
       })
+      // The helper's separate Electron cookie jar cannot carry the normal DSH
+      // browser session. Admit its capability as a dedicated in-process Peer
+      // through the regular Connection provider chain; source checks still run
+      // before the provider is asked. The token is accepted only on this
+      // plugin's paths and is never stored or returned in a snapshot.
+      const helperPeer = webCtx.connection.createPeer({
+        principal: { kind: 'owner' },
+        interactions: 'none',
+      })
+      // Resolve the associated service with ctx.get so both the DSH 0.3
+      // `connection.authentication` key and the DSH 0.4
+      // `connection:authentication` key work without requiring both in a
+      // static inject list. Direct property access requires that injection.
+      const authentication = webCtx.get('connection:authentication')
+        ?? webCtx.get('connection.authentication')
+      if (!authentication || typeof authentication.register !== 'function') {
+        throw new Error('naiwa-pet: DSH connection authentication service is unavailable')
+      }
+      const unregisterHelperAuth = authentication.register({
+        authenticate: (request) => (
+          isHelperAuthenticated(request, desktop.helperToken) ? helperPeer : undefined
+        ),
+      })
       const unregister = webCtx.webServer.register({
         kind: 'prefix',
         path: ROUTE_PREFIX,
-        auth: 'anonymous',
+        auth: 'required',
         resource: (request) => handlePetRequest(request, { desktop }),
       })
       const unregisterSync = webCtx.webServer.register({
         kind: 'exact',
         path: `${ROUTE_PREFIX}/desktop-sync`,
-        auth: 'anonymous',
+        auth: 'required',
         handler: (request, response) => serveDesktopSync(request, response, desktop),
       })
       const unregisterCommand = webCtx.webServer.register({
         kind: 'exact',
         path: `${ROUTE_PREFIX}/desktop-command`,
-        auth: 'anonymous',
+        auth: 'required',
         handler: (request, response) => serveDesktopSync(request, response, desktop),
       })
       const unregisterEvents = webCtx.webServer.register({
         kind: 'exact',
         path: `${ROUTE_PREFIX}/desktop-events`,
-        auth: 'anonymous',
+        auth: 'required',
         handler: (request, response) => serveDesktopEvents(request, response, desktop),
       })
-      return () => {
+      return async () => {
         try { unregisterEvents?.() } catch (error) { /* ignore */ }
         try { unregisterCommand?.() } catch (error) { /* ignore */ }
         try { unregisterSync?.() } catch (error) { /* ignore */ }
         try { unregister?.() } catch (error) { /* ignore */ }
+        try { await unregisterHelperAuth?.() } catch (error) { /* ignore */ }
         desktop.dispose()
+        try { await helperPeer.dispose?.() } catch (error) { /* ignore */ }
       }
     }, 'naiwa-pet: local assets, preview and optional desktop helper route')
   })

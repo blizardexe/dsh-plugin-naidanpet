@@ -10,6 +10,7 @@
  * DSH window is hidden).
  */
 import { spawn as nodeSpawn } from 'node:child_process'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -19,8 +20,18 @@ const PHASES = new Set(['idle', 'thinking', 'working', 'waiting', 'success', 'er
 const SHELL_IDS = new Set([1, 4])
 const DISPLAY_MODES = new Set(['web', 'both'])
 const MAX_SYNC_BYTES = 2_000_000
+export const HELPER_TOKEN_HEADER = 'x-naiwa-pet-helper'
 const LINE_CATEGORY_KEYS = new Set(['idle', 'thinking', 'working', 'workingGeneric', 'waiting', 'success', 'error', 'sleeping'])
 const DEFAULT_MENU_GREETING = '嗨，今天想一起做点什么？'
+
+/** Constant-time comparison for the per-load token held only by the desktop helper. */
+export function matchesHelperToken(presented, expected) {
+  if (typeof presented !== 'string' || typeof expected !== 'string' || !presented || !expected) return false
+  const got = Buffer.from(presented)
+  const want = Buffer.from(expected)
+  return got.length === want.length && timingSafeEqual(got, want)
+}
+
 const DEFAULT_SETTINGS_SNAPSHOT = Object.freeze({
   position: null,
   bubbleAnchor: null,
@@ -406,6 +417,13 @@ export class DesktopHelperController {
     this.options = options
     this.hostPid = options.hostPid ?? process.pid
     this.packageRoot = options.packageRoot ?? fileURLToPath(new URL('.', import.meta.url))
+    // The helper runs in a separate Electron process with its own cookie jar,
+    // so it cannot use a DSH browser session. Issue it a high-entropy
+    // capability instead; the Host authentication provider accepts it only on
+    // this plugin's routes. A fresh value is generated for every load.
+    this.helperToken = typeof options.helperToken === 'string' && options.helperToken
+      ? options.helperToken
+      : randomBytes(32).toString('base64url')
     this.stateFile = typeof options.stateFile === 'string' && options.stateFile ? options.stateFile : null
     this.spawnImpl = options.spawnImpl ?? nodeSpawn
     this.resolveElectron = options.resolveElectron ?? (() => resolveElectronRuntime())
@@ -669,6 +687,7 @@ export class DesktopHelperController {
       // bidirectional desktop bridge in preview.js.
       NAIWA_PET_DESKTOP_URL: origin.replace(/\/+$/, '') + '/naiwa-pet/preview.html?desktop=1',
       NAIWA_PET_SNAPSHOT_URL: origin.replace(/\/+$/, '') + '/naiwa-pet/desktop-snapshot',
+      NAIWA_PET_HELPER_TOKEN: this.helperToken,
       NAIWA_PET_USER_DATA: userData,
     })
     this.error = null

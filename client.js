@@ -550,7 +550,7 @@ window.__ModuleLoader__.load({
               return undefined
             }
             let alive = true
-            fetch('/naiwa-pet/persisted-state', { cache: 'no-store' })
+            fetch('/naiwa-pet/persisted-state', { cache: 'no-store', credentials: 'same-origin' })
               .then((response) => (response.ok ? response.json() : null))
               .then((data) => {
                 if (!alive) return
@@ -1845,6 +1845,7 @@ window.__ModuleLoader__.load({
               })
               fetch('/naiwa-pet/desktop-sync', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'content-type': 'application/json', 'x-naiwa-pet-desktop': '1' },
                 body: payload,
                 cache: 'no-store',
